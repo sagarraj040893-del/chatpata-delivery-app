@@ -1,297 +1,653 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Delivery System</title>
+  <title>Order Menu — Delivery &amp; Customer Pickup</title>
   <style>
     * { box-sizing: border-box; }
     body {
-      font-family: system-ui, -apple-system, sans-serif;
-      background: #0f172a;
-      color: #f8fafc;
-      margin: 0;
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      padding: 16px;
-    }
-    .card {
-      width: 100%;
-      max-width: 460px;
-      background: #ffffff;
-      color: #0f172a;
-      border-radius: 18px;
-      padding: 24px;
-      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
-    }
-    h1 { margin: 0 0 6px; font-size: 22px; text-align: center; }
-    .sub { margin: 0 0 18px; color: #64748b; font-size: 13px; text-align: center; }
-
-    .nf-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 12px;
-      margin-bottom: 12px;
-    }
-    .nf-tile {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 8px;
-      padding: 16px 10px;
-      border-radius: 14px;
-      border: 1.5px solid #e2e8f0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: #f8fafc;
-      cursor: pointer;
-      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+      color: #0f172a;
+      margin: 0;
+      padding-bottom: 48px;
     }
-    .nf-tile:hover {
-      transform: translateY(-2px);
-      border-color: #ea580c;
-      background: #fff7ed;
-    }
-    .nf-avatar {
-      width: 60px;
-      height: 60px;
-      border-radius: 14px;
+    header {
+      background: #0f172a;
       color: #ffffff;
-      font-size: 22px;
-      font-weight: 900;
-      display: grid;
-      place-items: center;
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
     }
-    .nf-name { font-size: 15px; font-weight: 800; }
-    .nf-role { font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; }
-
-    input {
-      width: 100%;
-      padding: 11px 12px;
-      margin-bottom: 10px;
-      border: 1px solid #cbd5e1;
+    header h1 { margin: 0; font-size: 19px; }
+    header p { margin: 2px 0 0; font-size: 12px; color: #cbd5e1; }
+    .mode-switch {
+      display: inline-flex;
+      background: #1e293b;
+      padding: 4px;
       border-radius: 10px;
-      font-size: 14px;
+      gap: 4px;
     }
-    .btn-primary {
-      width: 100%;
-      padding: 12px;
+    .mode-btn {
       border: none;
-      border-radius: 10px;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      background: transparent;
+      color: #cbd5e1;
+    }
+    .mode-btn.active {
       background: #ea580c;
       color: #ffffff;
-      font-weight: 700;
-      font-size: 15px;
-      cursor: pointer;
     }
-    .link-btn {
-      background: none;
+    .container {
+      max-width: 1160px;
+      margin: 20px auto;
+      padding: 0 16px;
+      display: grid;
+      grid-template-columns: 1.65fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 900px) { .container { grid-template-columns: 1fr; } }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    .cat-section { margin-bottom: 20px; }
+    .cat-title {
+      font-size: 16px;
+      font-weight: 800;
+      margin: 0 0 10px;
+      padding-bottom: 6px;
+      border-bottom: 2px solid #f1f5f9;
+      color: #0f172a;
+    }
+    .menu-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 10px;
+    }
+    .item-card {
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px;
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .item-name { font-weight: 800; font-size: 14px; }
+    .item-desc { font-size: 12px; color: #475569; margin-top: 4px; line-height: 1.4; }
+    .item-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .price-tag { font-weight: 800; font-size: 14px; color: #0f172a; }
+    .btn {
       border: none;
-      color: #2563eb;
-      font-size: 13px;
+      border-radius: 8px;
+      padding: 8px 12px;
       font-weight: 700;
+      font-size: 12px;
       cursor: pointer;
-      text-decoration: underline;
-      margin-top: 10px;
     }
-    .msg {
-      margin-top: 12px;
+    .btn-orange { background: #ea580c; color: #ffffff; }
+    .btn-green { background: #16a34a; color: #ffffff; }
+    .btn-blue { background: #2563eb; color: #ffffff; }
+    .btn-light { background: #e2e8f0; color: #0f172a; }
+    .addon-list { display: grid; gap: 6px; margin: 10px 0; }
+    .addon-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      border: 1px solid #e2e8f0;
+      border-radius: 9px;
+      font-size: 12px;
+      background: #f8fafc;
+    }
+    .addon-row label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      margin: 0;
+    }
+    .addon-row input[type="checkbox"] { width: auto; margin: 0; }
+    .cart-line {
+      border-bottom: 1px solid #f1f5f9;
+      padding: 8px 0;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
       font-size: 13px;
-      color: #dc2626;
-      min-height: 18px;
-      text-align: center;
     }
-    .msg.ok { color: #15803d; }
+    .summary-line {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      margin: 6px 0;
+    }
+    .summary-total {
+      display: flex;
+      justify-content: space-between;
+      font-size: 16px;
+      font-weight: 800;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 10px;
+      margin-top: 8px;
+    }
+    .loc-row { display: flex; gap: 8px; margin-bottom: 6px; }
+    .loc-row input { flex: 1; }
+    .notice {
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      color: #9a3412;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      margin-top: 10px;
+      display: none;
+    }
   </style>
 </head>
 <body>
-  <div class="card">
-    <div id="profileGridView">
-      <h1>Who is working?</h1>
-      <p class="sub">Apni profile chunein — Manager ke liye sirf password chahiye</p>
+  <header>
+    <div>
+      <h1>Fresh Menu &amp; Ordering</h1>
+      <p>Select Delivery or Customer Pickup, customize items &amp; add-ons</p>
+    </div>
+    <div class="mode-switch" role="group" aria-label="Order Mode">
+      <button type="button" class="mode-btn active" id="modeDeliveryBtn">Delivery</button>
+      <button type="button" class="mode-btn" id="modePickupBtn">Customer Pickup</button>
+    </div>
+  </header>
 
-      <div class="nf-grid">
-        <div class="nf-tile" id="tileManager">
-          <div class="nf-avatar" style="background:#0f172a;">M</div>
-          <div class="nf-name">Manager</div>
-          <div class="nf-role">Direct Password</div>
+  <div class="container">
+    <!-- LEFT: MENU BY CATEGORY -->
+    <div>
+      <div class="card">
+        <div class="controls">
+          <input type="search" id="searchInput" placeholder="Search dishes, burgers, pizzas, combos..." style="flex:1;min-width:200px;" />
+          <select id="categorySelect" style="width:auto;min-width:190px;">
+            <option value="ALL">All Categories</option>
+          </select>
         </div>
-        <div class="nf-tile" id="tileCustomer">
-          <div class="nf-avatar" style="background:#ea580c;">C</div>
-          <div class="nf-name">Customer</div>
-          <div class="nf-role">Order &amp; Track</div>
-        </div>
-        <div class="nf-tile" id="tileKitchen">
-          <div class="nf-avatar" style="background:#d97706;">K</div>
-          <div class="nf-name">Kitchen</div>
-          <div class="nf-role">Staff Login</div>
-        </div>
-        <div class="nf-tile" id="tileDelivery">
-          <div class="nf-avatar" style="background:#0f766e;">D</div>
-          <div class="nf-name">Delivery</div>
-          <div class="nf-role">Rider Login</div>
-        </div>
+        <div id="menuSections"></div>
       </div>
     </div>
 
-    <div id="managerPwdView" style="display:none;text-align:center;">
-      <div class="nf-avatar" style="background:#0f172a;margin:0 auto 10px;">M</div>
-      <h1>Manager Login</h1>
-      <p class="sub">Sirf Manager Password daalein</p>
-      <form id="managerPwdForm">
-        <input type="password" id="mgrPassword" placeholder="Manager Password" required />
-        <button type="submit" class="btn-primary">Continue to Manager</button>
-      </form>
-      <button type="button" class="link-btn" id="backFromMgr">← Switch Profile</button>
-    </div>
+    <!-- RIGHT: ADD-ONS, CART & ORDER DETAILS (NO PAYMENT SCREEN) -->
+    <div>
+      <div class="card">
+        <h2 style="margin:0 0 6px;font-size:16px;">Add-Ons</h2>
+        <div style="font-size:12px;color:#64748b;">Optional extras applied to your order</div>
+        <div class="addon-list" id="addonsContainer"></div>
+      </div>
 
-    <div id="standardAuthView" style="display:none;">
-      <h1 id="stdTitle">Customer Login</h1>
-      <p class="sub" id="stdSub">Order karne ke liye Login ya Sign Up karein</p>
+      <div class="card">
+        <h2 style="margin:0 0 8px;font-size:16px;">Your Order (<span id="modeLabel">Delivery</span>)</h2>
+        <div id="cartItems" style="font-size:13px;color:#64748b;">Your cart is empty.</div>
 
-      <form id="stdLoginForm">
-        <input type="email" id="stdEmail" placeholder="Email address" required />
-        <input type="password" id="stdPassword" placeholder="Password" required />
-        <button type="submit" class="btn-primary">Login</button>
-      </form>
+        <div style="margin-top:10px;">
+          <div class="summary-line"><span>Items Subtotal</span><span id="subtotalText">₹0.00</span></div>
+          <div class="summary-line"><span>Add-Ons Total</span><span id="addonsText">₹0.00</span></div>
+          <div class="summary-line" id="deliveryFeeRow"><span>Delivery Fee</span><span id="deliveryFeeText">₹30.00</span></div>
+          <div class="summary-total"><span>Order Total</span><span id="grandTotalText">₹0.00</span></div>
+        </div>
 
-      <form id="stdSignupForm" style="display:none;">
-        <input type="text" id="suName" placeholder="Poora Naam (Full Name) *" required />
-        <input type="email" id="suEmail" placeholder="Email address *" required />
-        <input type="password" id="suPassword" placeholder="Password (min 6 chars) *" minlength="6" required />
-        <input type="tel" id="suPhone" placeholder="Mobile Number *" required />
-        <input type="text" id="suAddress" placeholder="Delivery Address *" required />
-        <button type="submit" class="btn-primary">Sign Up &amp; Continue</button>
-      </form>
+        <hr style="border:none;border-top:1px solid #e2e8f0;margin:14px 0;" />
 
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <button type="button" class="link-btn" id="backFromStd">← Switch Profile</button>
-        <button type="button" class="link-btn" id="toggleSignupBtn" style="display:none;">Naya Customer Sign Up</button>
+        <input type="text" id="custName" placeholder="Your Full Name *" style="margin-bottom:8px;" />
+        <input type="tel" id="custPhone" placeholder="Mobile Number *" style="margin-bottom:8px;" />
+
+        <div id="deliveryFields">
+          <div class="loc-row">
+            <input type="text" id="custAddress" placeholder="Delivery Address *" />
+            <button type="button" class="btn btn-blue" id="gpsBtn">Use Current Location</button>
+          </div>
+          <div id="gpsStatus" style="font-size:11px;color:#0f766e;margin-bottom:8px;"></div>
+        </div>
+
+        <div id="pickupFields" style="display:none;margin-bottom:8px;padding:10px;border-radius:9px;background:#f0fdf4;color:#166534;font-size:12px;">
+          Customer Pickup selected: You will collect your order directly from the counter.
+        </div>
+
+        <textarea id="orderNotes" rows="2" placeholder="Cooking / pickup notes (optional)" style="margin-bottom:10px;"></textarea>
+        <button type="button" class="btn btn-green" id="submitOrderBtn" style="width:100%;padding:12px;font-size:14px;">Submit Order</button>
+        <div id="orderNotice" class="notice"></div>
       </div>
     </div>
-
-    <div id="msgBox" class="msg"></div>
   </div>
 
   <script type="module">
-    import { loginDirectManager, signInUser, signUpCustomer, getCurrentProfile } from "./js/auth.js";
-    import { ROLE_ROUTES } from "./js/config.js";
+    const DELIVERY_FEE = 30;
 
-    const isCustomerOnly = new URLSearchParams(window.location.search).get("view") === "customer";
-
-    const profileGridView = document.getElementById("profileGridView");
-    const managerPwdView = document.getElementById("managerPwdView");
-    const standardAuthView = document.getElementById("standardAuthView");
-    const stdLoginForm = document.getElementById("stdLoginForm");
-    const stdSignupForm = document.getElementById("stdSignupForm");
-    const toggleSignupBtn = document.getElementById("toggleSignupBtn");
-    const backFromStd = document.getElementById("backFromStd");
-    const msgBox = document.getElementById("msgBox");
-
-    function setMsg(text, isOk = false) {
-      msgBox.textContent = text;
-      msgBox.className = isOk ? "msg ok" : "msg";
-    }
-
-    function showGrid() {
-      if (isCustomerOnly) return;
-      setMsg("");
-      managerPwdView.style.display = "none";
-      standardAuthView.style.display = "none";
-      profileGridView.style.display = "block";
-    }
-
-    function openRoleLogin(roleLabel, allowSignup) {
-      setMsg("");
-      profileGridView.style.display = "none";
-      managerPwdView.style.display = "none";
-      standardAuthView.style.display = "block";
-      stdLoginForm.style.display = "block";
-      stdSignupForm.style.display = "none";
-      document.getElementById("stdTitle").textContent = `${roleLabel} Login`;
-      document.getElementById("stdSub").textContent = allowSignup
-        ? "Customer ke liye Login ya Sign Up compulsory hai"
-        : `${roleLabel} email aur password daalein`;
-      toggleSignupBtn.style.display = allowSignup ? "inline-block" : "none";
-      toggleSignupBtn.textContent = "Naya Customer Sign Up";
-    }
-
-    if (isCustomerOnly) {
-      openRoleLogin("Customer", true);
-      backFromStd.style.display = "none";
-    } else {
-      getCurrentProfile().then((p) => {
-        if (p && ROLE_ROUTES[p.role]) {
-          window.location.href = ROLE_ROUTES[p.role];
-        }
-      }).catch(() => {});
-    }
-
-    document.getElementById("tileManager").onclick = () => {
-      setMsg("");
-      profileGridView.style.display = "none";
-      standardAuthView.style.display = "none";
-      managerPwdView.style.display = "block";
-      setTimeout(() => document.getElementById("mgrPassword").focus(), 50);
-    };
-
-    document.getElementById("tileCustomer").onclick = () => openRoleLogin("Customer", true);
-    document.getElementById("tileKitchen").onclick = () => openRoleLogin("Kitchen Staff", false);
-    document.getElementById("tileDelivery").onclick = () => openRoleLogin("Delivery Partner", false);
-
-    document.getElementById("backFromMgr").onclick = showGrid;
-    backFromStd.onclick = showGrid;
-
-    toggleSignupBtn.onclick = () => {
-      const isSignup = stdSignupForm.style.display === "block";
-      stdLoginForm.style.display = isSignup ? "block" : "none";
-      stdSignupForm.style.display = isSignup ? "none" : "block";
-      toggleSignupBtn.textContent = isSignup ? "Naya Customer Sign Up" : "Wapas Login Par Jayein";
-      setMsg("");
-    };
-
-    document.getElementById("managerPwdForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      setMsg("Manager unlock ho raha hai...", true);
-      try {
-        const profile = await loginDirectManager(document.getElementById("mgrPassword").value);
-        window.location.href = ROLE_ROUTES[profile.role] || "./manager.html";
-      } catch (err) {
-        setMsg(err.message || "Galat password");
+    const MENU_CATEGORIES = [
+      {
+        category: "Meal Boxes",
+        items: [
+          { id: "mb-5c", name: "5 Course Meal", desc: "Chatpata Burger + Salted Fries + Choco Brownie/Lava + Mayo Dip + Cold Drink (200 ml)*", variants: [{ label: "Meal Box", price: 199 }] },
+          { id: "mb-ch", name: "Chatpata Meal", desc: "Peri Peri Burger + Peri Peri Fries + Choco Brownie/Lava + Peri Peri Dip + Cold Drink (200 ml)*", variants: [{ label: "Meal Box", price: 199 }] },
+          { id: "mb-fr", name: "Fries Meal", desc: "Salted Fries + Peri Peri Fries + Chipotle Fries + Mayo Dip + Peri Peri Dip + Chipotle Dip", variants: [{ label: "Meal Box", price: 199 }] },
+          { id: "mb-mm", name: "Momo Meal", desc: "Kurkure Momos (4 pcs) + Paneer Momos (4 pcs) + Cheese Momos (4 pcs) + Schezwan Dip + Mayo Dip", variants: [{ label: "Meal Box", price: 249 }] },
+          { id: "mb-sw", name: "So Sweet Meal", desc: "Choco Brownie + Choco Lava + Chocochip Muffin + Blueberry Muffin + Milk Chocolate Dip", variants: [{ label: "Meal Box", price: 249 }] },
+          { id: "mb-jn", name: "Pure Jain Meal", desc: "Pure Jain Burger + Banana Fries + Choco Brownie/Choco Lava + Mayo Dip + Cold Drink (200 ml)*", variants: [{ label: "Meal Box", price: 249 }] }
+        ]
+      },
+      {
+        category: "Best Value Combos",
+        items: [
+          { id: "vc-bs", name: "Best Seller Combo", desc: "3 Chatpata Burger", variants: [{ label: "Combo", price: 99 }] },
+          { id: "vc-mt", name: "Must Try Combo", desc: "2 Cheese Burger", variants: [{ label: "Combo", price: 99 }] },
+          { id: "vc-bv", name: "Best Value Meal", desc: "Chatpata Burger + Salted Fries + Cold Drink (200 ml)", variants: [{ label: "Combo", price: 99 }] },
+          { id: "vc-th", name: "Kuch Thanda Ho Jaye", desc: "2 Cold Coco / 2 Cold Coffee / 2 Lassi", variants: [{ label: "Combo", price: 109 }] },
+          { id: "vc-mi", name: "Kuch Mitha Ho Jaye", desc: "2 Choco Lava / 2 Choco Brownie", variants: [{ label: "Combo", price: 119 }] },
+          { id: "vc-fk", name: "Frankie Combo", desc: "Crunchy Veg Cheese Frankie + Salted Fries + Cold Drink (200 ml)", variants: [{ label: "Combo", price: 149 }] },
+          { id: "vc-fa", name: "Farali Combo", desc: "Sabudana Vada (4 pcs) + Sabudana Khichadi + Sp. Lassi", variants: [{ label: "Combo", price: 159 }] },
+          { id: "vc-sw", name: "Sandwich Combo", desc: "Cheese Paneer Grill Sandwich (2 Bread) + Salted Fries + Cold Drink (500 ml)", variants: [{ label: "Combo", price: 199 }] },
+          { id: "vc-pz", name: "Pizza Combo", desc: "Shahi Cheese Paneer Pizza + Cheese Garlic Bread (4 pcs) + Cold Drink (500 ml)", variants: [{ label: "Combo", price: 299 }] }
+        ]
+      },
+      {
+        category: "Burgers",
+        items: [
+          { id: "bg-cp", name: "Chatpata Burger", desc: "Classic spiced burger", variants: [{ label: "Regular", price: 39 }, { label: "Cheese", price: 59 }] },
+          { id: "bg-jn", name: "Pure Jain Burger", desc: "Banana patty burger", variants: [{ label: "Regular", price: 49 }, { label: "Cheese", price: 69 }] },
+          { id: "bg-ms", name: "Masaledaar Burger", desc: "Schezwan / Korean / Peri Peri / Tandoori / Spicy Garlic / Chipotle", variants: [{ label: "Regular", price: 59 }, { label: "Cheese", price: 79 }] },
+          { id: "bg-db", name: "Dabangg Cheese Burger", desc: "1 Patty + 2 Cheese Slice", variants: [{ label: "Standard", price: 89 }] },
+          { id: "bg-gb", name: "Gabbar Cheese Burger", desc: "2 Patties + 2 Cheese Slice", variants: [{ label: "Standard", price: 99 }] },
+          { id: "bg-chp", name: "Cheese Patty Burger", desc: "Korean / Peri Peri / Tandoori / Spicy Garlic / Chipotle", variants: [{ label: "Regular", price: 99 }, { label: "Cheese", price: 119 }] },
+          { id: "bg-pnp", name: "Paneer Patty Burger", desc: "Korean / Peri Peri / Tandoori / Spicy Garlic / Chipotle", variants: [{ label: "Regular", price: 99 }, { label: "Cheese", price: 119 }] },
+          { id: "bg-cpnp", name: "Cheese Patty & Paneer Patty Burger", desc: "Korean / Peri Peri / Tandoori / Spicy Garlic / Chipotle", variants: [{ label: "Regular", price: 149 }, { label: "Cheese", price: 169 }] }
+        ]
+      },
+      {
+        category: "Cheesy Starters",
+        items: [
+          { id: "cs-tp", name: "Cheese Timepass", desc: "Cheesy snack starter", variants: [{ label: "Standard", price: 69 }] },
+          { id: "cs-bp", name: "Cheese Biscuit Pie (6 Pcs)", desc: "6 pieces cheesy biscuit pie", variants: [{ label: "6 Pcs", price: 99 }] },
+          { id: "cs-gb4", name: "Cheese Garlic Bread (4 Pcs)", desc: "Garlic / Chilly / Gourmet", variants: [{ label: "4 Pcs", price: 149 }] },
+          { id: "cs-gbp", name: "Garlic Bread Platter (6 Pcs)", desc: "6 pieces garlic bread platter", variants: [{ label: "6 Pcs", price: 199 }] }
+        ]
+      },
+      {
+        category: "Raw Sandwich",
+        items: [
+          { id: "rs-bb", name: "Bread Butter", desc: "Classic bread & butter sandwich", variants: [{ label: "Regular", price: 39 }, { label: "Cheese", price: 69 }] },
+          { id: "rs-jam", name: "Bread Butter Jam / Chutney (2 Bread)", desc: "2-bread sandwich with jam or chutney", variants: [{ label: "Regular", price: 49 }, { label: "Cheese", price: 79 }] },
+          { id: "rs-bvs", name: "Bombay Veg. Sandwich", desc: "Mumbai-style raw veg sandwich", variants: [{ label: "Regular", price: 69 }, { label: "Cheese", price: 99 }] }
+        ]
+      },
+      {
+        category: "Jumbo Cheese Grill Sandwich",
+        items: [
+          { id: "jg-cbg", name: "Chatpata / Bombay Veg. Cheese Grill", desc: "Grilled cheese sandwich", variants: [{ label: "2 Bread", price: 99 }, { label: "3 Bread", price: 149 }] },
+          { id: "jg-cpg", name: "Cheese Paneer Grill Sandwich", desc: "Peri Peri / Tandoori / Chipotle", variants: [{ label: "2 Bread", price: 129 }, { label: "3 Bread", price: 159 }] },
+          { id: "jg-mcs", name: "Melting Cheese Sandwich", desc: "Rich melted cheese grill sandwich", variants: [{ label: "Standard", price: 199 }] }
+        ]
+      },
+      {
+        category: "Street Style Cheesy Pizzas - 7\"",
+        items: [
+          { id: "pz-mg", name: "Margherita (7\")", desc: "Classic cheese pizza", variants: [{ label: "Say Cheese", price: 99 }, { label: "Double Cheese", price: 149 }] },
+          { id: "pz-fh", name: "Farmhouse (7\")", desc: "Loaded veggie pizza", variants: [{ label: "Say Cheese", price: 129 }, { label: "Double Cheese", price: 179 }] },
+          { id: "pz-scp", name: "Shahi Cheese Paneer (7\")", desc: "Peri Peri / Tandoori / Chipotle", variants: [{ label: "Say Cheese", price: 159 }, { label: "Double Cheese", price: 199 }] }
+        ]
+      },
+      {
+        category: "French Fries",
+        items: [
+          { id: "ff-sl", name: "Salted Fries / Jain Banana Fries", desc: "Crispy fries", variants: [{ label: "Regular", price: 69 }, { label: "Jain", price: 149 }] },
+          { id: "ff-ms", name: "Masaledaar Fries", desc: "Peri Peri / Chipotle", variants: [{ label: "Regular", price: 79 }, { label: "Jain", price: 149 }] },
+          { id: "ff-cl", name: "Cheesy Loaded Fries", desc: "Korean / Peri Peri / Tandoori / Spicy Garlic / Chipotle", variants: [{ label: "Regular", price: 149 }, { label: "Jain", price: 199 }] }
+        ]
+      },
+      {
+        category: "Frankie / Wrap",
+        items: [
+          { id: "fk-cv", name: "Crunchy Veg Frankie", desc: "Spiced veggie wrap", variants: [{ label: "Regular", price: 69 }, { label: "Cheese", price: 99 }] },
+          { id: "fk-pp", name: "Crunchy Paneer Patakha Frankie", desc: "Paneer wrap", variants: [{ label: "Regular", price: 99 }, { label: "Cheese", price: 129 }] },
+          { id: "fk-cl", name: "Crunchy Cheese Lava Frankie", desc: "Cheese lava wrap", variants: [{ label: "Regular", price: 99 }, { label: "Cheese", price: 129 }] }
+        ]
+      },
+      {
+        category: "Fried Kurkure Momos",
+        items: [
+          { id: "mm-vg", name: "Veg Kurkure Momos (6 Pcs)", desc: "Crispy fried veg momos", variants: [{ label: "6 Pcs", price: 99 }] },
+          { id: "mm-pn", name: "Paneer Kurkure Momos (6 Pcs)", desc: "Crispy fried paneer momos", variants: [{ label: "6 Pcs", price: 139 }] },
+          { id: "mm-ch", name: "Cheese Kurkure Momos (6 Pcs)", desc: "Crispy fried cheese momos", variants: [{ label: "6 Pcs", price: 149 }] }
+        ]
+      },
+      {
+        category: "Fast Special",
+        items: [
+          { id: "fs-sv", name: "Sabudana Vada (4 Pcs)", desc: "Fasting special vada", variants: [{ label: "4 Pcs", price: 69 }] },
+          { id: "fs-sk", name: "Sabudana Khichadi", desc: "Fasting special khichadi", variants: [{ label: "Standard", price: 69 }] },
+          { id: "fs-fr", name: "French Fries / Banana Fries", desc: "Fasting option", variants: [{ label: "Regular", price: 69 }, { label: "Jain", price: 149 }] }
+        ]
+      },
+      {
+        category: "Thanda Matlab",
+        items: [
+          { id: "tm-lck", name: "Lassi / Coco / Cold Coffee", desc: "Chilled drink", variants: [{ label: "Without Ice Cream", price: 59 }, { label: "With Ice Cream", price: 79 }] },
+          { id: "tm-fcc", name: "Farali Cold Coco", desc: "Fasting cold coco", variants: [{ label: "Without Ice Cream", price: 79 }, { label: "With Ice Cream", price: 99 }] },
+          { id: "tm-chc", name: "Choco Coco", desc: "Choco Chips / Oreo / KitKat / Brownie", variants: [{ label: "Without Ice Cream", price: 79 }, { label: "With Ice Cream", price: 99 }] },
+          { id: "tm-mj", name: "Choose Your Mojito", desc: "Virgin / Blue Curacao / Green Apple", variants: [{ label: "Standard", price: 69 }] }
+        ]
+      },
+      {
+        category: "Milkshake & Thickshake",
+        items: [
+          { id: "sh-vn", name: "Vanilla Shake", desc: "Classic vanilla shake", variants: [{ label: "Without Ice Cream", price: 69 }, { label: "With Ice Cream", price: 89 }, { label: "Thickshake", price: 89 }] },
+          { id: "sh-smc", name: "Strawberry / Mango / Choco Chips Shake", desc: "Fruit or choco chips shake", variants: [{ label: "Without Ice Cream", price: 79 }, { label: "With Ice Cream", price: 99 }, { label: "Thickshake", price: 99 }] },
+          { id: "sh-ok", name: "Oreo / KitKat Shake", desc: "Oreo or KitKat shake", variants: [{ label: "Without Ice Cream", price: 89 }, { label: "With Ice Cream", price: 109 }, { label: "Thickshake", price: 109 }] },
+          { id: "sh-nb", name: "Nutella / Biscoff / Brownie Shake", desc: "Premium shake", variants: [{ label: "Without Ice Cream", price: 99 }, { label: "With Ice Cream", price: 119 }, { label: "Thickshake", price: 119 }] }
+        ]
+      },
+      {
+        category: "Dessert",
+        items: [
+          { id: "ds-mf", name: "Muffin (Blueberry / Chocochip)", desc: "Fresh muffin", variants: [{ label: "Without Ice Cream", price: 69 }] },
+          { id: "ds-clb", name: "Choco Lava / Choco Brownie", desc: "Warm chocolate dessert", variants: [{ label: "Without Ice Cream", price: 69 }, { label: "With Ice Cream", price: 99 }] },
+          { id: "ds-lb", name: "Loaded Brownie", desc: "Choco Chips / Oreo / KitKat / Nutella / Biscoff", variants: [{ label: "Without Ice Cream", price: 119 }, { label: "With Ice Cream", price: 149 }] }
+        ]
+      },
+      {
+        category: "Extra",
+        items: [
+          { id: "ex-dip", name: "Extra Dip", desc: "Cheese / Mayo / Spicy Garlic / Chipotle / Peri Peri / Tandoori / Garlic Ranch / Schezwan", variants: [{ label: "Add-On", price: 20 }] },
+          { id: "ex-pcs", name: "Veg Patty / Cheese Slice", desc: "Extra patty or cheese slice", variants: [{ label: "Add-On", price: 20 }] }
+        ]
       }
+    ];
+
+    const ADDONS = [
+      { id: "ao-cheese-dip", name: "Add-On: Cheese Dip", price: 20 },
+      { id: "ao-mayo-dip", name: "Add-On: Mayo Dip", price: 20 },
+      { id: "ao-spicy-garlic-dip", name: "Add-On: Spicy Garlic Dip", price: 20 },
+      { id: "ao-chipotle-dip", name: "Add-On: Chipotle Dip", price: 20 },
+      { id: "ao-periperi-dip", name: "Add-On: Peri Peri Dip", price: 20 },
+      { id: "ao-tandoori-dip", name: "Add-On: Tandoori Dip", price: 20 },
+      { id: "ao-garlic-ranch", name: "Add-On: Garlic Ranch Dip", price: 20 },
+      { id: "ao-schezwan", name: "Add-On: Schezwan Dip", price: 20 },
+      { id: "ao-veg-patty", name: "Add-On: Veg Patty", price: 20 },
+      { id: "ao-cheese-slice", name: "Add-On: Cheese Slice", price: 20 }
+    ];
+
+    let orderMode = "DELIVERY";
+    let cart = [];
+    let selectedAddonIds = new Set();
+    let gpsCoords = null;
+
+    const categorySelect = document.getElementById("categorySelect");
+    MENU_CATEGORIES.forEach((c) => {
+      const opt = document.createElement("option");
+      opt.value = c.category;
+      opt.textContent = c.category;
+      categorySelect.appendChild(opt);
     });
 
-    stdLoginForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      setMsg("Login ho raha hai...", true);
-      try {
-        const profile = await signInUser(
-          document.getElementById("stdEmail").value.trim(),
-          document.getElementById("stdPassword").value
-        );
-        window.location.href = ROLE_ROUTES[profile.role] || "./customer.html";
-      } catch (err) {
-        setMsg(err.message || "Login fail hua");
-      }
+    const addonsContainer = document.getElementById("addonsContainer");
+    addonsContainer.innerHTML = ADDONS.map((a) => `
+      <div class="addon-row">
+        <label>
+          <input type="checkbox" class="addon-cb" value="${a.id}" />
+          <span>${a.name}</span>
+        </label>
+        <b>₹${a.price}</b>
+      </div>
+    `).join("");
+
+    document.querySelectorAll(".addon-cb").forEach((cb) => {
+      cb.addEventListener("change", () => {
+        if (cb.checked) selectedAddonIds.add(cb.value);
+        else selectedAddonIds.delete(cb.value);
+        renderSummary();
+      });
     });
 
-    stdSignupForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      setMsg("Account ban raha hai...", true);
-      try {
-        await signUpCustomer({
-          fullName: document.getElementById("suName").value.trim(),
-          email: document.getElementById("suEmail").value.trim(),
-          password: document.getElementById("suPassword").value,
-          phone: document.getElementById("suPhone").value.trim(),
-          address: document.getElementById("suAddress").value.trim()
+    function setOrderMode(mode) {
+      orderMode = mode;
+      const isDel = mode === "DELIVERY";
+      document.getElementById("modeDeliveryBtn").classList.toggle("active", isDel);
+      document.getElementById("modePickupBtn").classList.toggle("active", !isDel);
+      document.getElementById("modeLabel").textContent = isDel ? "Delivery" : "Customer Pickup";
+      document.getElementById("deliveryFields").style.display = isDel ? "block" : "none";
+      document.getElementById("pickupFields").style.display = isDel ? "none" : "block";
+      document.getElementById("deliveryFeeRow").style.display = isDel ? "flex" : "none";
+      renderSummary();
+    }
+
+    document.getElementById("modeDeliveryBtn").onclick = () => setOrderMode("DELIVERY");
+    document.getElementById("modePickupBtn").onclick = () => setOrderMode("PICKUP");
+
+    document.getElementById("gpsBtn").onclick = () => {
+      const statusEl = document.getElementById("gpsStatus");
+      if (!navigator.geolocation) {
+        statusEl.textContent = "Geolocation is not supported in this browser.";
+        return;
+      }
+      statusEl.textContent = "Fetching current location...";
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const lat = Number(pos.coords.latitude.toFixed(6));
+          const lng = Number(pos.coords.longitude.toFixed(6));
+          gpsCoords = { lat, lng };
+          statusEl.textContent = `Current Location Selected: ${lat}, ${lng}`;
+          const addrInput = document.getElementById("custAddress");
+          if (!addrInput.value.trim()) {
+            try {
+              const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
+              const j = await r.json();
+              if (j && j.display_name) addrInput.value = j.display_name;
+            } catch (_) {}
+          }
+        },
+        (err) => {
+          statusEl.textContent = `Location error: ${err.message}`;
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    };
+
+    function renderMenu() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const selectedCat = categorySelect.value;
+      const container = document.getElementById("menuSections");
+
+      const sectionsHtml = MENU_CATEGORIES
+        .filter((sec) => selectedCat === "ALL" || sec.category === selectedCat)
+        .map((sec) => {
+          const matchingItems = sec.items.filter((it) => {
+            if (!q) return true;
+            return `${it.name} ${it.desc} ${sec.category}`.toLowerCase().includes(q);
+          });
+          if (!matchingItems.length) return "";
+
+          const cardsHtml = matchingItems.map((it) => {
+            const selectId = `var-${it.id}`;
+            const optionsHtml = it.variants
+              .map((v, idx) => `<option value="${idx}">${v.label} — ₹${v.price}</option>`)
+              .join("");
+            const startingPrice = Math.min(...it.variants.map((v) => v.price));
+
+            return `
+              <div class="item-card">
+                <div>
+                  <div class="item-name">${it.name}</div>
+                  <div class="item-desc">${it.desc}</div>
+                </div>
+                <div>
+                  <select id="${selectId}" style="margin-bottom:8px;">${optionsHtml}</select>
+                  <div class="item-footer">
+                    <span class="price-tag">From ₹${startingPrice}</span>
+                    <button type="button" class="btn btn-orange" onclick="window.addItem('${sec.category.replace(/'/g, "\\'")}', '${it.id}')">+ Add</button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join("");
+
+          return `
+            <div class="cat-section">
+              <h3 class="cat-title">${sec.category}</h3>
+              <div class="menu-grid">${cardsHtml}</div>
+            </div>
+          `;
+        })
+        .filter(Boolean)
+        .join("");
+
+      container.innerHTML = sectionsHtml || `<p style="color:#64748b;font-size:13px;">No matching items found.</p>`;
+    }
+
+    window.addItem = (category, itemId) => {
+      const sec = MENU_CATEGORIES.find((c) => c.category === category);
+      const item = sec?.items.find((i) => i.id === itemId);
+      if (!item) return;
+
+      const varSelect = document.getElementById(`var-${item.id}`);
+      const variant = item.variants[Number(varSelect?.value || 0)] || item.variants[0];
+      const key = `${item.id}__${variant.label}`;
+
+      const existing = cart.find((c) => c.key === key);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        cart.push({
+          key,
+          id: item.id,
+          name: item.name,
+          variant: variant.label,
+          price: Number(variant.price),
+          qty: 1
         });
-        setMsg("Account ban gaya! Ab Login karein.", true);
-        stdSignupForm.style.display = "none";
-        stdLoginForm.style.display = "block";
-      } catch (err) {
-        setMsg(err.message || "Sign up fail hua");
       }
-    });
+      renderCart();
+    };
+
+    window.updateCartQty = (key, delta) => {
+      const entry = cart.find((c) => c.key === key);
+      if (!entry) return;
+      entry.qty += delta;
+      if (entry.qty <= 0) cart = cart.filter((c) => c.key !== key);
+      renderCart();
+    };
+
+    function renderCart() {
+      const cartEl = document.getElementById("cartItems");
+      if (!cart.length) {
+        cartEl.innerHTML = `<span style="color:#64748b;">Your cart is empty.</span>`;
+        renderSummary();
+        return;
+      }
+
+      cartEl.innerHTML = cart.map((c) => `
+        <div class="cart-line">
+          <div>
+            <b>${c.name}</b> <span style="color:#64748b;">(${c.variant})</span>
+            <div style="font-size:12px;color:#475569;">₹${c.price} × ${c.qty} = <b>₹${(c.price * c.qty).toFixed(2)}</b></div>
+          </div>
+          <div style="display:flex;gap:5px;align-items:center;">
+            <button type="button" class="btn btn-light" onclick="window.updateCartQty('${c.key}', -1)">-</button>
+            <button type="button" class="btn btn-light" onclick="window.updateCartQty('${c.key}', 1)">+</button>
+          </div>
+        </div>
+      `).join("");
+
+      renderSummary();
+    }
+
+    function renderSummary() {
+      const subtotal = cart.reduce((sum, c) => sum + c.price * c.qty, 0);
+      const chosenAddons = ADDONS.filter((a) => selectedAddonIds.has(a.id));
+      const addonsTotal = chosenAddons.reduce((sum, a) => sum + a.price, 0);
+      const fee = orderMode === "DELIVERY" && (subtotal + addonsTotal) > 0 ? DELIVERY_FEE : 0;
+      const grandTotal = subtotal + addonsTotal + fee;
+
+      document.getElementById("subtotalText").textContent = `₹${subtotal.toFixed(2)}`;
+      document.getElementById("addonsText").textContent = `₹${addonsTotal.toFixed(2)}`;
+      document.getElementById("deliveryFeeText").textContent = `₹${fee.toFixed(2)}`;
+      document.getElementById("grandTotalText").textContent = `₹${grandTotal.toFixed(2)}`;
+    }
+
+    document.getElementById("submitOrderBtn").onclick = () => {
+      const notice = document.getElementById("orderNotice");
+      const name = document.getElementById("custName").value.trim();
+      const phone = document.getElementById("custPhone").value.trim();
+      const address = document.getElementById("custAddress").value.trim();
+      const notes = document.getElementById("orderNotes").value.trim();
+
+      if (!cart.length) {
+        notice.style.display = "block";
+        notice.textContent = "Please add at least one item to your order.";
+        return;
+      }
+      if (!name || !phone) {
+        notice.style.display = "block";
+        notice.textContent = "Please enter your name and mobile number.";
+        return;
+      }
+      if (orderMode === "DELIVERY" && !address) {
+        notice.style.display = "block";
+        notice.textContent = "Please enter a delivery address or tap 'Use Current Location'.";
+        return;
+      }
+
+      const chosenAddons = ADDONS.filter((a) => selectedAddonIds.has(a.id));
+      const subtotal = cart.reduce((sum, c) => sum + c.price * c.qty, 0);
+      const addonsTotal = chosenAddons.reduce((sum, a) => sum + a.price, 0);
+      const fee = orderMode === "DELIVERY" ? DELIVERY_FEE : 0;
+      const total = subtotal + addonsTotal + fee;
+      const orderRef = "ORD-" + Math.floor(1000 + Math.random() * 9000);
+
+      notice.style.display = "block";
+      notice.textContent =
+        `Order ${orderRef} prepared for ${name} (${orderMode === "DELIVERY" ? "Delivery" : "Customer Pickup"}). ` +
+        `Total: ₹${total.toFixed(2)}` +
+        (orderMode === "DELIVERY" ? ` | Address: ${address}` : " | Pickup at counter") +
+        (chosenAddons.length ? ` | Add-ons: ${chosenAddons.map((a) => a.name.replace("Add-On: ", "")).join(", ")}` : "") +
+        (notes ? ` | Note: ${notes}` : "");
+    };
+
+    document.getElementById("searchInput").oninput = renderMenu;
+    categorySelect.onchange = renderMenu;
+
+    renderMenu();
+    renderCart();
   </script>
 </body>
 </html>
