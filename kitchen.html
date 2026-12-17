@@ -1,1 +1,130 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kitchen Queue — Delivery System</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding-bottom: 40px; }
+    header {
+      background: #1e293b; color: #fff; padding: 14px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      position: sticky; top: 0; z-index: 20;
+    }
+    header h1 { margin: 0; font-size: 18px; }
+    .btn { border: none; border-radius: 8px; padding: 9px 14px; font-weight: 700; font-size: 12px; cursor: pointer; }
+    .btn-amber { background: #d97706; color: #fff; }
+    .btn-green { background: #16a34a; color: #fff; }
+    .btn-red { background: #dc2626; color: #fff; }
+    .btn-light { background: #e2e8f0; color: #0f172a; }
+    .container { max-width: 960px; margin: 18px auto; padding: 0 16px; }
+    .order-card {
+      background: #fff; border: 1px solid #e2e8f0; border-left: 6px solid #ea580c;
+      border-radius: 14px; padding: 16px; margin-bottom: 12px;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .order-card.preparing { border-left-color: #d97706; }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; background: #ffedd5; color: #9a3412; }
+    .badge.preparing { background: #fef3c7; color: #92400e; }
+    .items-box { margin-top: 8px; font-size: 14px; font-weight: 700; color: #0f172a; }
+    .toast { position: fixed; top: 16px; right: 16px; background: #0f172a; color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 12px; font-weight: 700; display: none; z-index: 99; }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast"></div>
 
+  <header>
+    <div>
+      <h1>Kitchen Order Queue</h1>
+      <div id="kitInfo" style="font-size:12px;color:#cbd5e1;">Loading...</div>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-light" id="refreshBtn">Refresh</button>
+      <button class="btn btn-red" id="logoutBtn">Logout</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div id="kitchenOrders"></div>
+  </div>
+
+  <script type="module">
+    import { supabase } from "./js/config.js";
+    import { guardPage, signOutUser } from "./js/auth.js";
+
+    const toast = document.getElementById("toast");
+    const showToast = (msg) => {
+      toast.textContent = msg;
+      toast.style.display = "block";
+      setTimeout(() => (toast.style.display = "none"), 2200);
+    };
+
+    const me = await guardPage(["kitchen", "manager"]);
+    if (!me) throw new Error("Unauthorized");
+
+    document.getElementById("kitInfo").textContent = `${me.full_name} (${me.role})`;
+    document.getElementById("logoutBtn").onclick = () => signOutUser();
+    document.getElementById("refreshBtn").onclick = loadKitchenOrders;
+
+    async function loadKitchenOrders() {
+      const { data, error } = await supabase
+        .from("orders")
+        .select("*")
+        .in("status", ["PLACED", "PREPARING"])
+        .order("created_at", { ascending: true });
+
+      if (error) return showToast(error.message);
+      renderOrders(data || []);
+    }
+
+    function renderOrders(orders) {
+      const box = document.getElementById("kitchenOrders");
+      if (!orders.length) {
+        box.innerHTML = `<div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:24px;text-align:center;color:#64748b;font-size:14px;">Abhi kitchen mein koi pending order nahi hai.</div>`;
+        return;
+      }
+
+      box.innerHTML = orders.map((o) => {
+        const isPrep = o.status === "PREPARING";
+        const itemsText = (o.items || []).map((i) => `${i.name} × ${i.qty}`).join("  •  ");
+        return `
+          <div class="order-card ${isPrep ? "preparing" : ""}">
+            <div>
+              <div>
+                <b>${o.order_code}</b>
+                <span class="badge ${isPrep ? "preparing" : ""}">${o.status}</span>
+                <span style="font-size:12px;color:#64748b;margin-left:6px;">Customer: ${o.customer_name}</span>
+              </div>
+              <div class="items-box">${itemsText || "No items"}</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              ${o.status === "PLACED"
+                ? `<button class="btn btn-amber" onclick="window.setKitStatus('${o.id}', 'PREPARING')">Start Preparing</button>`
+                : ""}
+              <button class="btn btn-green" onclick="window.setKitStatus('${o.id}', 'READY_FOR_PICKUP')">Mark Ready for Pickup</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    window.setKitStatus = async (orderId, nextStatus) => {
+      const { error } = await supabase
+        .from("orders")
+        .update({ status: nextStatus, updated_at: new Date().toISOString() })
+        .eq("id", orderId);
+
+      if (error) return showToast(error.message);
+      showToast(`Order marked ${nextStatus}`);
+      loadKitchenOrders();
+    };
+
+    supabase.channel("kitchen-orders-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, loadKitchenOrders)
+      .subscribe();
+
+    loadKitchenOrders();
+  </script>
+</body>
+</html>
