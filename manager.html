@@ -12,7 +12,7 @@
       display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
     }
     header h1 { margin: 0; font-size: 18px; }
-    .btn { border: none; border-radius: 8px; padding: 8px 12px; font-weight: 700; font-size: 12px; cursor: pointer; }
+    .btn { border: none; border-radius: 8px; padding: 8px 12px; font-weight: 700; font-size: 12px; cursor: pointer; text-decoration: none; display: inline-block; }
     .btn-orange { background: #ea580c; color: #fff; }
     .btn-dark { background: #1e293b; color: #fff; }
     .btn-red { background: #dc2626; color: #fff; }
@@ -38,26 +38,33 @@
       <div id="mgrInfo" style="font-size:12px;color:#cbd5e1;">Loading...</div>
     </div>
     <div style="display:flex;gap:8px;">
-      <button class="btn btn-light" onclick="loadAll()">Refresh</button>
+      <button class="btn btn-light" onclick="window.loadAll()">Refresh</button>
       <button class="btn btn-red" id="logoutBtn">Logout</button>
     </div>
   </header>
 
   <div class="container">
+    <div class="card">
+      <h2 style="margin:0 0 8px;font-size:15px;">Customer App Link (WhatsApp Share — Customer-Only Login &amp; Sign Up)</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <input type="text" id="custShareUrl" readonly style="flex:1;min-width:240px;background:#f1f5f9;" />
+        <button type="button" class="btn btn-light" id="copyCustLinkBtn">Copy Link</button>
+        <a class="btn btn-green" id="waShareBtn" target="_blank" rel="noopener">Send via WhatsApp</a>
+      </div>
+    </div>
+
     <div class="tabs">
       <button class="active" data-tab="orders">Live Orders</button>
       <button data-tab="menu">Menu Edit</button>
-      <button data-tab="profiles">Staff & Delivery Profiles</button>
+      <button data-tab="profiles">Staff &amp; Delivery IDs</button>
       <button data-tab="settings">Store Settings</button>
     </div>
 
-    <!-- 1. ORDERS -->
     <section id="tab-orders" class="card">
       <h2 style="margin:0 0 10px;font-size:16px;">Saare Live Orders</h2>
       <div id="ordersList"></div>
     </section>
 
-    <!-- 2. MENU -->
     <section id="tab-menu" class="card" style="display:none;">
       <h2 style="margin:0 0 10px;font-size:16px;">Menu Item Add / Edit</h2>
       <form id="menuForm" class="grid">
@@ -75,18 +82,27 @@
       <div id="menuList"></div>
     </section>
 
-    <!-- 3. PROFILES -->
     <section id="tab-profiles" class="card" style="display:none;">
-      <h2 style="margin:0 0 6px;font-size:16px;">Users, Kitchen Staff & Delivery Guys</h2>
-      <p style="margin:0 0 12px;font-size:12px;color:#64748b;">
-        Naye staff/delivery guy ko pehle Sign Up karwayein (ya Auth user banayein), phir yahan unka role <b>kitchen</b> ya <b>delivery</b> set karein aur profile/vehicle details edit karein.
-      </p>
+      <h2 style="margin:0 0 8px;font-size:16px;">Naya Staff / Delivery ID Banayein (No Sign-Up Needed for Staff)</h2>
+      <form id="createStaffForm" class="grid" style="margin-bottom:14px;">
+        <input type="text" id="stName" placeholder="Staff / Rider Name *" required />
+        <input type="email" id="stEmail" placeholder="Login Email / ID *" required />
+        <input type="password" id="stPassword" placeholder="Set Password (min 6 chars) *" minlength="6" required />
+        <select id="stRole">
+          <option value="kitchen">Kitchen Staff</option>
+          <option value="delivery">Delivery Partner</option>
+        </select>
+        <input type="tel" id="stPhone" placeholder="Mobile Number" />
+        <input type="text" id="stVehicle" placeholder="Vehicle Info (if Delivery)" />
+        <button type="submit" class="btn btn-green">Create Staff ID</button>
+      </form>
+
+      <h3 style="margin:0 0 6px;font-size:15px;">Existing Profiles</h3>
       <div id="profilesList"></div>
     </section>
 
-    <!-- 4. SETTINGS -->
     <section id="tab-settings" class="card" style="display:none;">
-      <h2 style="margin:0 0 10px;font-size:16px;">Store & Delivery Settings</h2>
+      <h2 style="margin:0 0 10px;font-size:16px;">Store &amp; Delivery Settings</h2>
       <form id="settingsForm" class="grid">
         <input type="text" id="sName" placeholder="Store Name" required />
         <input type="number" step="0.01" id="sFee" placeholder="Delivery Fee (₹)" required />
@@ -102,13 +118,43 @@
 
   <script type="module">
     import { supabase } from "./js/config.js";
-    import { guardPage, signOutUser } from "./js/auth.js";
+    import { guardPage, signOutUser, createStaffByManager } from "./js/auth.js";
 
     const toast = document.getElementById("toast");
-    const showToast = (msg) => {
+    let knownOrderIds = new Set();
+
+    function playChime() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(660, ctx.currentTime);
+        osc.frequency.setValueAtTime(880, ctx.currentTime + 0.12);
+        gain.gain.setValueAtTime(0.12, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.32);
+      } catch (_) {}
+    }
+
+    const showToast = (msg, sound = false) => {
       toast.textContent = msg;
       toast.style.display = "block";
-      setTimeout(() => (toast.style.display = "none"), 2400);
+      setTimeout(() => (toast.style.display = "none"), 2600);
+      if (sound) playChime();
+    };
+
+    const baseDir = window.location.href.split("?")[0].replace(/\/[^/]*$/, "/");
+    const customerLink = `${baseDir}?view=customer`;
+    document.getElementById("custShareUrl").value = customerLink;
+    document.getElementById("waShareBtn").href =
+      `https://wa.me/?text=${encodeURIComponent("Order karne ke liye hamara Customer App link kholein (Sign Up compulsory): " + customerLink)}`;
+    document.getElementById("copyCustLinkBtn").onclick = () => {
+      navigator.clipboard?.writeText(customerLink);
+      showToast("Customer link copied!");
     };
 
     const me = await guardPage(["manager"]);
@@ -129,13 +175,23 @@
 
     let riders = [];
 
-    async function loadAll() {
+    window.loadAll = async (isRealtime = false) => {
       const [{ data: orders }, { data: menu }, { data: profiles }, { data: settings }] = await Promise.all([
         supabase.from("orders").select("*").order("created_at", { ascending: false }),
         supabase.from("menu_items").select("*").order("category", { ascending: true }),
         supabase.from("profiles").select("*").order("created_at", { ascending: false }),
         supabase.from("store_settings").select("*").eq("id", 1).maybeSingle()
       ]);
+
+      if (orders && isRealtime) {
+        orders.forEach((o) => {
+          if (!knownOrderIds.has(o.id)) {
+            showToast(`Naya Order: ${o.order_code} (${o.customer_name})`, true);
+          }
+        });
+      }
+      knownOrderIds = new Set((orders || []).map((o) => o.id));
+
       riders = (profiles || []).filter((p) => p.role === "delivery" && p.is_active !== false);
       renderOrders(orders || []);
       renderMenu(menu || []);
@@ -146,28 +202,33 @@
         document.getElementById("sMin").value = settings.min_order ?? 0;
         document.getElementById("sOpen").value = String(settings.is_open ?? true);
       }
-    }
+    };
 
     function renderOrders(orders) {
       document.getElementById("ordersList").innerHTML = orders.length
-        ? orders.map((o) => `
-          <div class="row-item">
-            <div>
-              <b>${o.customer_name}</b> • ₹${o.total_amount} • <b>${o.status}</b>
-              <div style="font-size:12px;color:#475569;">Address: ${o.delivery_address} | Rider: ${o.rider_name || "Unassigned"}</div>
+        ? orders.map((o) => {
+          const liveLoc = (o.rider_lat != null && o.rider_lng != null)
+            ? `<a href="https://www.google.com/maps?q=${o.rider_lat},${o.rider_lng}" target="_blank" style="color:#2563eb;font-weight:700;">Live Rider Map</a>`
+            : "No GPS yet";
+          return `
+            <div class="row-item">
+              <div>
+                <b>${o.order_code || ""} • ${o.customer_name}</b> • ₹${o.total_amount} • <b>${o.status}</b>
+                <div style="font-size:12px;color:#475569;">Address: ${o.delivery_address} | Rider: ${o.rider_name || "Unassigned"} | ${liveLoc}</div>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <select onchange="window.updateOrderStatus('${o.id}', this.value)">
+                  ${["PLACED","PREPARING","READY_FOR_PICKUP","OUT_FOR_DELIVERY","DELIVERED","CANCELLED"]
+                    .map((st) => `<option value="${st}" ${o.status === st ? "selected" : ""}>${st}</option>`).join("")}
+                </select>
+                <select onchange="window.assignRider('${o.id}', this.value)">
+                  <option value="">Assign Rider</option>
+                  ${riders.map((r) => `<option value="${r.id}" ${o.rider_id === r.id ? "selected" : ""}>${r.full_name}</option>`).join("")}
+                </select>
+              </div>
             </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <select onchange="window.updateOrderStatus('${o.id}', this.value)">
-                ${["PLACED","PREPARING","READY_FOR_PICKUP","OUT_FOR_DELIVERY","DELIVERED","CANCELLED"]
-                  .map((st) => `<option value="${st}" ${o.status === st ? "selected" : ""}>${st}</option>`).join("")}
-              </select>
-              <select onchange="window.assignRider('${o.id}', this.value)">
-                <option value="">Assign Rider</option>
-                ${riders.map((r) => `<option value="${r.id}" ${o.rider_id === r.id ? "selected" : ""}>${r.full_name}</option>`).join("")}
-              </select>
-            </div>
-          </div>
-        `).join("")
+          `;
+        }).join("")
         : `<p style="font-size:13px;color:#64748b;">Abhi koi order nahi hai.</p>`;
     }
 
@@ -175,7 +236,7 @@
       const { error } = await supabase.from("orders").update({ status, updated_at: new Date().toISOString() }).eq("id", orderId);
       if (error) return showToast(error.message);
       showToast("Order status updated");
-      loadAll();
+      window.loadAll();
     };
 
     window.assignRider = async (orderId, riderId) => {
@@ -187,7 +248,26 @@
       }).eq("id", orderId);
       if (error) return showToast(error.message);
       showToast("Rider assigned");
-      loadAll();
+      window.loadAll();
+    };
+
+    document.getElementById("createStaffForm").onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await createStaffByManager({
+          fullName: document.getElementById("stName").value.trim(),
+          email: document.getElementById("stEmail").value.trim(),
+          password: document.getElementById("stPassword").value,
+          role: document.getElementById("stRole").value,
+          phone: document.getElementById("stPhone").value.trim(),
+          vehicleInfo: document.getElementById("stVehicle").value.trim()
+        });
+        document.getElementById("createStaffForm").reset();
+        showToast("Staff ID created!", true);
+        window.loadAll();
+      } catch (err) {
+        showToast(err.message);
+      }
     };
 
     document.getElementById("menuForm").onsubmit = async (e) => {
@@ -207,7 +287,7 @@
       document.getElementById("menuForm").reset();
       document.getElementById("mId").value = "";
       showToast("Menu saved!");
-      loadAll();
+      window.loadAll();
     };
 
     function renderMenu(items) {
@@ -238,7 +318,7 @@
       const { error } = await supabase.from("menu_items").delete().eq("id", id);
       if (error) return showToast(error.message);
       showToast("Item deleted");
-      loadAll();
+      window.loadAll();
     };
 
     function renderProfiles(profiles) {
@@ -264,14 +344,14 @@
       const { error } = await supabase.from("profiles").update({ role, updated_at: new Date().toISOString() }).eq("id", id);
       if (error) return showToast(error.message);
       showToast("Role updated to " + role);
-      loadAll();
+      window.loadAll();
     };
 
     window.toggleActive = async (id, nextActive) => {
       const { error } = await supabase.from("profiles").update({ is_active: nextActive, updated_at: new Date().toISOString() }).eq("id", id);
       if (error) return showToast(error.message);
       showToast("Account status updated");
-      loadAll();
+      window.loadAll();
     };
 
     document.getElementById("settingsForm").onsubmit = async (e) => {
@@ -288,7 +368,11 @@
       showToast("Settings saved!");
     };
 
-    loadAll();
+    supabase.channel("mgr-orders-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => window.loadAll(true))
+      .subscribe();
+
+    window.loadAll(false);
   </script>
 </body>
 </html>
