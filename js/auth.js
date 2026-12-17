@@ -1,4 +1,4 @@
-import { supabase, ROLE_ROUTES } from "./config.js";
+import { supabase, ROLE_ROUTES, ADMIN_DIRECT_PASSWORD } from "./config.js";
 
 export async function signUpCustomer({ fullName, email, password, phone, address }) {
   const { data, error } = await supabase.auth.signUp({ email, password });
@@ -32,13 +32,48 @@ export async function signInUser(email, password) {
   return profile;
 }
 
+export async function loginDirectManager(password) {
+  const entered = String(password || "").trim();
+  if (!entered || entered !== String(ADMIN_DIRECT_PASSWORD)) {
+    throw new Error("Galat Manager Password.");
+  }
+
+  // Try existing manager profile first; otherwise use direct manager session
+  const { data: mgr } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("role", "manager")
+    .limit(1)
+    .maybeSingle();
+
+  const sessionProfile = mgr
+    ? { ...mgr, role: "manager", is_active: true, directAuth: true }
+    : {
+        id: "direct-manager",
+        full_name: "Manager",
+        role: "manager",
+        is_active: true,
+        directAuth: true
+      };
+
+  sessionStorage.setItem("direct_manager_session", JSON.stringify(sessionProfile));
+  return sessionProfile;
+}
+
 export async function signOutUser() {
-  const { error } = await supabase.auth.signOut();
-  if (error) throw error;
+  sessionStorage.removeItem("direct_manager_session");
+  await supabase.auth.signOut().catch(() => {});
   window.location.href = "./index.html";
 }
 
 export async function getCurrentProfile(userId = null) {
+  const directRaw = sessionStorage.getItem("direct_manager_session");
+  if (directRaw && !userId) {
+    try {
+      return JSON.parse(directRaw);
+    } catch (_) {}
+  }
+
   let uid = userId;
   if (!uid) {
     const { data } = await supabase.auth.getUser();
@@ -78,9 +113,4 @@ export async function updateProfileSettings(userId, updates) {
     .single();
   if (error) throw error;
   return data;
-}
-
-export async function changePassword(newPassword) {
-  const { error } = await supabase.auth.updateUser({ password: newPassword });
-  if (error) throw error;
 }
