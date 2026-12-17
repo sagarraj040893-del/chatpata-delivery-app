@@ -1,1 +1,172 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delivery Partner — Pickups & Deliveries</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding-bottom: 48px; }
+    header {
+      background: #0f766e; color: #fff; padding: 14px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      position: sticky; top: 0; z-index: 20;
+    }
+    header h1 { margin: 0; font-size: 18px; }
+    .btn { border: none; border-radius: 8px; padding: 9px 13px; font-weight: 700; font-size: 12px; cursor: pointer; }
+    .btn-teal { background: #0d9488; color: #fff; }
+    .btn-green { background: #16a34a; color: #fff; }
+    .btn-dark { background: #0f172a; color: #fff; }
+    .btn-red { background: #dc2626; color: #fff; }
+    .btn-light { background: #e2e8f0; color: #0f172a; }
+    .container { max-width: 960px; margin: 18px auto; padding: 0 16px; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+    .order-card {
+      background: #f8fafc; border: 1px solid #e2e8f0; border-left: 6px solid #0d9488;
+      border-radius: 12px; padding: 14px; margin-top: 10px;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .order-card.out { border-left-color: #2563eb; }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; background: #ccfbf1; color: #115e59; }
+    .badge.out { background: #dbeafe; color: #1e40af; }
+    input { width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; margin-bottom: 8px; }
+    .toast { position: fixed; top: 16px; right: 16px; background: #0f172a; color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 12px; font-weight: 700; display: none; z-index: 99; }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast"></div>
 
+  <header>
+    <div>
+      <h1>Delivery Partner Panel</h1>
+      <div id="riderInfo" style="font-size:12px;color:#ccfbf1;">Loading...</div>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-light" id="refreshBtn">Refresh</button>
+      <button class="btn btn-red" id="logoutBtn">Logout</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <h2 style="margin:0 0 8px;font-size:16px;">Ready for Pickup & Active Deliveries</h2>
+      <div id="deliveryOrders"></div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 8px;font-size:16px;">Rider Profile & Vehicle Settings</h2>
+      <form id="riderProfileForm">
+        <input type="text" id="rName" placeholder="Full Name" required />
+        <input type="tel" id="rPhone" placeholder="Mobile Number" />
+        <input type="text" id="rVehicle" placeholder="Vehicle Info (e.g. Bike GJ-06-...)" />
+        <button type="submit" class="btn btn-dark" style="padding:10px 16px;">Save Profile</button>
+      </form>
+    </div>
+  </div>
+
+  <script type="module">
+    import { supabase } from "./js/config.js";
+    import { guardPage, signOutUser, updateProfileSettings } from "./js/auth.js";
+
+    const toast = document.getElementById("toast");
+    const showToast = (msg) => {
+      toast.textContent = msg;
+      toast.style.display = "block";
+      setTimeout(() => (toast.style.display = "none"), 2200);
+    };
+
+    const me = await guardPage(["delivery", "manager"]);
+    if (!me) throw new Error("Unauthorized");
+
+    document.getElementById("riderInfo").textContent = `${me.full_name} (${me.role})`;
+    document.getElementById("logoutBtn").onclick = () => signOutUser();
+    document.getElementById("refreshBtn").onclick = loadDeliveryOrders;
+
+    document.getElementById("rName").value = me.full_name || "";
+    document.getElementById("rPhone").value = me.phone || "";
+    document.getElementById("rVehicle").value = me.vehicle_info || "";
+
+    async function loadDeliveryOrders() {
+      const { data, error } = await supabase
+        .from("orders")
+        .select("*")
+        .in("status", ["READY_FOR_PICKUP", "OUT_FOR_DELIVERY"])
+        .order("created_at", { ascending: true });
+
+      if (error) return showToast(error.message);
+      const visible = (data || []).filter((o) => {
+        if (o.status === "READY_FOR_PICKUP") return !o.rider_id || o.rider_id === me.id || me.role === "manager";
+        if (o.status === "OUT_FOR_DELIVERY") return o.rider_id === me.id || me.role === "manager";
+        return false;
+      });
+      renderOrders(visible);
+    }
+
+    function renderOrders(orders) {
+      const box = document.getElementById("deliveryOrders");
+      if (!orders.length) {
+        box.innerHTML = `<p style="font-size:13px;color:#64748b;margin:0;">Abhi pickup ya delivery ke liye koi order nahi hai.</p>`;
+        return;
+      }
+
+      box.innerHTML = orders.map((o) => {
+        const isOut = o.status === "OUT_FOR_DELIVERY";
+        return `
+          <div class="order-card ${isOut ? "out" : ""}">
+            <div>
+              <div>
+                <b>${o.order_code}</b>
+                <span class="badge ${isOut ? "out" : ""}">${o.status}</span>
+                <b>• ₹${Number(o.total_amount).toFixed(2)}</b>
+              </div>
+              <div style="font-size:13px;margin-top:6px;"><b>Customer:</b> ${o.customer_name} (${o.customer_phone || "No phone"})</div>
+              <div style="font-size:13px;"><b>Address:</b> ${o.delivery_address}</div>
+              <div style="font-size:12px;color:#475569;margin-top:4px;">${(o.items || []).map((i) => `${i.name} × ${i.qty}`).join(", ")}</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              ${o.status === "READY_FOR_PICKUP"
+                ? `<button class="btn btn-teal" onclick="window.setDelStatus('${o.id}', 'OUT_FOR_DELIVERY')">Start Delivery</button>`
+                : `<button class="btn btn-green" onclick="window.setDelStatus('${o.id}', 'DELIVERED')">Mark Delivered</button>`}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    window.setDelStatus = async (orderId, nextStatus) => {
+      const payload = {
+        status: nextStatus,
+        updated_at: new Date().toISOString()
+      };
+      if (nextStatus === "OUT_FOR_DELIVERY") {
+        payload.rider_id = me.id;
+        payload.rider_name = document.getElementById("rName").value.trim() || me.full_name;
+      }
+      const { error } = await supabase.from("orders").update(payload).eq("id", orderId);
+      if (error) return showToast(error.message);
+      showToast(`Order marked ${nextStatus}`);
+      loadDeliveryOrders();
+    };
+
+    document.getElementById("riderProfileForm").onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await updateProfileSettings(me.id, {
+          full_name: document.getElementById("rName").value.trim(),
+          phone: document.getElementById("rPhone").value.trim(),
+          vehicle_info: document.getElementById("rVehicle").value.trim()
+        });
+        showToast("Rider profile saved!");
+      } catch (err) {
+        showToast(err.message);
+      }
+    };
+
+    supabase.channel("delivery-orders-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, loadDeliveryOrders)
+      .subscribe();
+
+    loadDeliveryOrders();
+  </script>
+</body>
+</html>
