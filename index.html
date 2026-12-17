@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Delivery System — Who is Working?</title>
+  <title>Delivery System</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -105,7 +105,6 @@
 </head>
 <body>
   <div class="card">
-    <!-- STEP 1: NETFLIX PROFILE GRID -->
     <div id="profileGridView">
       <h1>Who is working?</h1>
       <p class="sub">Apni profile chunein — Manager ke liye sirf password chahiye</p>
@@ -134,22 +133,20 @@
       </div>
     </div>
 
-    <!-- STEP 2A: PASSWORD-ONLY MANAGER LOGIN -->
     <div id="managerPwdView" style="display:none;text-align:center;">
       <div class="nf-avatar" style="background:#0f172a;margin:0 auto 10px;">M</div>
       <h1>Manager Login</h1>
-      <p class="sub">Sirf Manager Password daalein (default: 1234)</p>
+      <p class="sub">Sirf Manager Password daalein</p>
       <form id="managerPwdForm">
-        <input type="password" id="mgrPassword" placeholder="Manager Password" required autofocus />
+        <input type="password" id="mgrPassword" placeholder="Manager Password" required />
         <button type="submit" class="btn-primary">Continue to Manager</button>
       </form>
       <button type="button" class="link-btn" id="backFromMgr">← Switch Profile</button>
     </div>
 
-    <!-- STEP 2B: EMAIL + PASSWORD LOGIN / CUSTOMER SIGN UP -->
     <div id="standardAuthView" style="display:none;">
-      <h1 id="stdTitle">Login</h1>
-      <p class="sub" id="stdSub">Apne account se login karein</p>
+      <h1 id="stdTitle">Customer Login</h1>
+      <p class="sub" id="stdSub">Order karne ke liye Login ya Sign Up karein</p>
 
       <form id="stdLoginForm">
         <input type="email" id="stdEmail" placeholder="Email address" required />
@@ -158,17 +155,17 @@
       </form>
 
       <form id="stdSignupForm" style="display:none;">
-        <input type="text" id="suName" placeholder="Poora Naam (Full Name)" required />
-        <input type="email" id="suEmail" placeholder="Email address" required />
-        <input type="password" id="suPassword" placeholder="Password (min 6 chars)" minlength="6" required />
-        <input type="tel" id="suPhone" placeholder="Mobile Number" />
-        <input type="text" id="suAddress" placeholder="Delivery Address" />
-        <button type="submit" class="btn-primary">Account Banayein</button>
+        <input type="text" id="suName" placeholder="Poora Naam (Full Name) *" required />
+        <input type="email" id="suEmail" placeholder="Email address *" required />
+        <input type="password" id="suPassword" placeholder="Password (min 6 chars) *" minlength="6" required />
+        <input type="tel" id="suPhone" placeholder="Mobile Number *" required />
+        <input type="text" id="suAddress" placeholder="Delivery Address *" required />
+        <button type="submit" class="btn-primary">Sign Up &amp; Continue</button>
       </form>
 
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <button type="button" class="link-btn" id="backFromStd">← Switch Profile</button>
-        <button type="button" class="link-btn" id="toggleSignupBtn" style="display:none;">Naya Customer Account Banayein</button>
+        <button type="button" class="link-btn" id="toggleSignupBtn" style="display:none;">Naya Customer Sign Up</button>
       </div>
     </div>
 
@@ -179,12 +176,15 @@
     import { loginDirectManager, signInUser, signUpCustomer, getCurrentProfile } from "./js/auth.js";
     import { ROLE_ROUTES } from "./js/config.js";
 
+    const isCustomerOnly = new URLSearchParams(window.location.search).get("view") === "customer";
+
     const profileGridView = document.getElementById("profileGridView");
     const managerPwdView = document.getElementById("managerPwdView");
     const standardAuthView = document.getElementById("standardAuthView");
     const stdLoginForm = document.getElementById("stdLoginForm");
     const stdSignupForm = document.getElementById("stdSignupForm");
     const toggleSignupBtn = document.getElementById("toggleSignupBtn");
+    const backFromStd = document.getElementById("backFromStd");
     const msgBox = document.getElementById("msgBox");
 
     function setMsg(text, isOk = false) {
@@ -193,25 +193,12 @@
     }
 
     function showGrid() {
+      if (isCustomerOnly) return;
       setMsg("");
       managerPwdView.style.display = "none";
       standardAuthView.style.display = "none";
       profileGridView.style.display = "block";
     }
-
-    getCurrentProfile().then((p) => {
-      if (p && ROLE_ROUTES[p.role]) {
-        window.location.href = ROLE_ROUTES[p.role];
-      }
-    }).catch(() => {});
-
-    document.getElementById("tileManager").onclick = () => {
-      setMsg("");
-      profileGridView.style.display = "none";
-      standardAuthView.style.display = "none";
-      managerPwdView.style.display = "block";
-      setTimeout(() => document.getElementById("mgrPassword").focus(), 50);
-    };
 
     function openRoleLogin(roleLabel, allowSignup) {
       setMsg("");
@@ -221,23 +208,44 @@
       stdLoginForm.style.display = "block";
       stdSignupForm.style.display = "none";
       document.getElementById("stdTitle").textContent = `${roleLabel} Login`;
-      document.getElementById("stdSub").textContent = `${roleLabel} email aur password daalein`;
+      document.getElementById("stdSub").textContent = allowSignup
+        ? "Customer ke liye Login ya Sign Up compulsory hai"
+        : `${roleLabel} email aur password daalein`;
       toggleSignupBtn.style.display = allowSignup ? "inline-block" : "none";
-      toggleSignupBtn.textContent = "Naya Customer Account Banayein";
+      toggleSignupBtn.textContent = "Naya Customer Sign Up";
     }
+
+    if (isCustomerOnly) {
+      openRoleLogin("Customer", true);
+      backFromStd.style.display = "none";
+    } else {
+      getCurrentProfile().then((p) => {
+        if (p && ROLE_ROUTES[p.role]) {
+          window.location.href = ROLE_ROUTES[p.role];
+        }
+      }).catch(() => {});
+    }
+
+    document.getElementById("tileManager").onclick = () => {
+      setMsg("");
+      profileGridView.style.display = "none";
+      standardAuthView.style.display = "none";
+      managerPwdView.style.display = "block";
+      setTimeout(() => document.getElementById("mgrPassword").focus(), 50);
+    };
 
     document.getElementById("tileCustomer").onclick = () => openRoleLogin("Customer", true);
     document.getElementById("tileKitchen").onclick = () => openRoleLogin("Kitchen Staff", false);
     document.getElementById("tileDelivery").onclick = () => openRoleLogin("Delivery Partner", false);
 
     document.getElementById("backFromMgr").onclick = showGrid;
-    document.getElementById("backFromStd").onclick = showGrid;
+    backFromStd.onclick = showGrid;
 
     toggleSignupBtn.onclick = () => {
       const isSignup = stdSignupForm.style.display === "block";
       stdLoginForm.style.display = isSignup ? "block" : "none";
       stdSignupForm.style.display = isSignup ? "none" : "block";
-      toggleSignupBtn.textContent = isSignup ? "Naya Customer Account Banayein" : "Wapas Login Par Jayein";
+      toggleSignupBtn.textContent = isSignup ? "Naya Customer Sign Up" : "Wapas Login Par Jayein";
       setMsg("");
     };
 
