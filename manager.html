@@ -1,1 +1,294 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manager Control Panel — Delivery System</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding-bottom: 40px; }
+    header {
+      background: #0f172a; color: #fff; padding: 14px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    header h1 { margin: 0; font-size: 18px; }
+    .btn { border: none; border-radius: 8px; padding: 8px 12px; font-weight: 700; font-size: 12px; cursor: pointer; }
+    .btn-orange { background: #ea580c; color: #fff; }
+    .btn-dark { background: #1e293b; color: #fff; }
+    .btn-red { background: #dc2626; color: #fff; }
+    .btn-green { background: #16a34a; color: #fff; }
+    .btn-light { background: #e2e8f0; color: #0f172a; }
+    .container { max-width: 1050px; margin: 18px auto; padding: 0 16px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .tabs button { padding: 9px 14px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; font-weight: 700; font-size: 13px; cursor: pointer; }
+    .tabs button.active { background: #ea580c; color: #fff; border-color: #ea580c; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    input, select { width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; }
+    .row-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px; border: 1px solid #e2e8f0; border-radius: 10px; margin-top: 10px; background: #f8fafc; }
+    .toast { position: fixed; top: 16px; right: 16px; background: #0f172a; color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 12px; font-weight: 700; display: none; z-index: 99; }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast"></div>
 
+  <header>
+    <div>
+      <h1>Manager Control Panel</h1>
+      <div id="mgrInfo" style="font-size:12px;color:#cbd5e1;">Loading...</div>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-light" onclick="loadAll()">Refresh</button>
+      <button class="btn btn-red" id="logoutBtn">Logout</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="tabs">
+      <button class="active" data-tab="orders">Live Orders</button>
+      <button data-tab="menu">Menu Edit</button>
+      <button data-tab="profiles">Staff & Delivery Profiles</button>
+      <button data-tab="settings">Store Settings</button>
+    </div>
+
+    <!-- 1. ORDERS -->
+    <section id="tab-orders" class="card">
+      <h2 style="margin:0 0 10px;font-size:16px;">Saare Live Orders</h2>
+      <div id="ordersList"></div>
+    </section>
+
+    <!-- 2. MENU -->
+    <section id="tab-menu" class="card" style="display:none;">
+      <h2 style="margin:0 0 10px;font-size:16px;">Menu Item Add / Edit</h2>
+      <form id="menuForm" class="grid">
+        <input type="hidden" id="mId" />
+        <input type="text" id="mName" placeholder="Dish / Item Name *" required />
+        <input type="text" id="mCategory" placeholder="Category (Pizza, Burger, etc.) *" required />
+        <input type="number" step="0.01" id="mPrice" placeholder="Price (₹) *" required />
+        <input type="text" id="mDesc" placeholder="Description" />
+        <select id="mAvail">
+          <option value="true">Available (In Stock)</option>
+          <option value="false">Out of Stock</option>
+        </select>
+        <button type="submit" class="btn btn-orange">Save Menu Item</button>
+      </form>
+      <div id="menuList"></div>
+    </section>
+
+    <!-- 3. PROFILES -->
+    <section id="tab-profiles" class="card" style="display:none;">
+      <h2 style="margin:0 0 6px;font-size:16px;">Users, Kitchen Staff & Delivery Guys</h2>
+      <p style="margin:0 0 12px;font-size:12px;color:#64748b;">
+        Naye staff/delivery guy ko pehle Sign Up karwayein (ya Auth user banayein), phir yahan unka role <b>kitchen</b> ya <b>delivery</b> set karein aur profile/vehicle details edit karein.
+      </p>
+      <div id="profilesList"></div>
+    </section>
+
+    <!-- 4. SETTINGS -->
+    <section id="tab-settings" class="card" style="display:none;">
+      <h2 style="margin:0 0 10px;font-size:16px;">Store & Delivery Settings</h2>
+      <form id="settingsForm" class="grid">
+        <input type="text" id="sName" placeholder="Store Name" required />
+        <input type="number" step="0.01" id="sFee" placeholder="Delivery Fee (₹)" required />
+        <input type="number" step="0.01" id="sMin" placeholder="Minimum Order (₹)" required />
+        <select id="sOpen">
+          <option value="true">Store Open</option>
+          <option value="false">Store Closed</option>
+        </select>
+        <button type="submit" class="btn btn-green">Save Settings</button>
+      </form>
+    </section>
+  </div>
+
+  <script type="module">
+    import { supabase } from "./js/config.js";
+    import { guardPage, signOutUser } from "./js/auth.js";
+
+    const toast = document.getElementById("toast");
+    const showToast = (msg) => {
+      toast.textContent = msg;
+      toast.style.display = "block";
+      setTimeout(() => (toast.style.display = "none"), 2400);
+    };
+
+    const me = await guardPage(["manager"]);
+    if (!me) throw new Error("Unauthorized");
+    document.getElementById("mgrInfo").textContent = `${me.full_name} (${me.role})`;
+    document.getElementById("logoutBtn").onclick = () => signOutUser();
+
+    document.querySelectorAll(".tabs button").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll(".tabs button").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const t = btn.dataset.tab;
+        ["orders", "menu", "profiles", "settings"].forEach((name) => {
+          document.getElementById("tab-" + name).style.display = name === t ? "block" : "none";
+        });
+      };
+    });
+
+    let riders = [];
+
+    async function loadAll() {
+      const [{ data: orders }, { data: menu }, { data: profiles }, { data: settings }] = await Promise.all([
+        supabase.from("orders").select("*").order("created_at", { ascending: false }),
+        supabase.from("menu_items").select("*").order("category", { ascending: true }),
+        supabase.from("profiles").select("*").order("created_at", { ascending: false }),
+        supabase.from("store_settings").select("*").eq("id", 1).maybeSingle()
+      ]);
+      riders = (profiles || []).filter((p) => p.role === "delivery" && p.is_active !== false);
+      renderOrders(orders || []);
+      renderMenu(menu || []);
+      renderProfiles(profiles || []);
+      if (settings) {
+        document.getElementById("sName").value = settings.store_name || "";
+        document.getElementById("sFee").value = settings.delivery_fee ?? 0;
+        document.getElementById("sMin").value = settings.min_order ?? 0;
+        document.getElementById("sOpen").value = String(settings.is_open ?? true);
+      }
+    }
+
+    function renderOrders(orders) {
+      document.getElementById("ordersList").innerHTML = orders.length
+        ? orders.map((o) => `
+          <div class="row-item">
+            <div>
+              <b>${o.customer_name}</b> • ₹${o.total_amount} • <b>${o.status}</b>
+              <div style="font-size:12px;color:#475569;">Address: ${o.delivery_address} | Rider: ${o.rider_name || "Unassigned"}</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <select onchange="window.updateOrderStatus('${o.id}', this.value)">
+                ${["PLACED","PREPARING","READY_FOR_PICKUP","OUT_FOR_DELIVERY","DELIVERED","CANCELLED"]
+                  .map((st) => `<option value="${st}" ${o.status === st ? "selected" : ""}>${st}</option>`).join("")}
+              </select>
+              <select onchange="window.assignRider('${o.id}', this.value)">
+                <option value="">Assign Rider</option>
+                ${riders.map((r) => `<option value="${r.id}" ${o.rider_id === r.id ? "selected" : ""}>${r.full_name}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+        `).join("")
+        : `<p style="font-size:13px;color:#64748b;">Abhi koi order nahi hai.</p>`;
+    }
+
+    window.updateOrderStatus = async (orderId, status) => {
+      const { error } = await supabase.from("orders").update({ status, updated_at: new Date().toISOString() }).eq("id", orderId);
+      if (error) return showToast(error.message);
+      showToast("Order status updated");
+      loadAll();
+    };
+
+    window.assignRider = async (orderId, riderId) => {
+      const rider = riders.find((r) => r.id === riderId);
+      const { error } = await supabase.from("orders").update({
+        rider_id: rider ? rider.id : null,
+        rider_name: rider ? rider.full_name : null,
+        updated_at: new Date().toISOString()
+      }).eq("id", orderId);
+      if (error) return showToast(error.message);
+      showToast("Rider assigned");
+      loadAll();
+    };
+
+    document.getElementById("menuForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("mId").value;
+      const payload = {
+        name: document.getElementById("mName").value.trim(),
+        category: document.getElementById("mCategory").value.trim(),
+        price: Number(document.getElementById("mPrice").value || 0),
+        description: document.getElementById("mDesc").value.trim(),
+        is_available: document.getElementById("mAvail").value === "true",
+        updated_at: new Date().toISOString()
+      };
+      const q = id ? supabase.from("menu_items").update(payload).eq("id", id) : supabase.from("menu_items").insert(payload);
+      const { error } = await q;
+      if (error) return showToast(error.message);
+      document.getElementById("menuForm").reset();
+      document.getElementById("mId").value = "";
+      showToast("Menu saved!");
+      loadAll();
+    };
+
+    function renderMenu(items) {
+      document.getElementById("menuList").innerHTML = items.map((m) => `
+        <div class="row-item">
+          <div>
+            <b>${m.name}</b> (${m.category}) — <b>₹${m.price}</b>
+            <div style="font-size:12px;color:#64748b;">${m.description || ""} • ${m.is_available ? "In Stock" : "Out of Stock"}</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-light" onclick='window.editMenu(${JSON.stringify(m)})'>Edit</button>
+            <button class="btn btn-red" onclick="window.delMenu('${m.id}')">Delete</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    window.editMenu = (m) => {
+      document.getElementById("mId").value = m.id;
+      document.getElementById("mName").value = m.name;
+      document.getElementById("mCategory").value = m.category;
+      document.getElementById("mPrice").value = m.price;
+      document.getElementById("mDesc").value = m.description || "";
+      document.getElementById("mAvail").value = String(m.is_available);
+    };
+
+    window.delMenu = async (id) => {
+      const { error } = await supabase.from("menu_items").delete().eq("id", id);
+      if (error) return showToast(error.message);
+      showToast("Item deleted");
+      loadAll();
+    };
+
+    function renderProfiles(profiles) {
+      document.getElementById("profilesList").innerHTML = profiles.map((p) => `
+        <div class="row-item">
+          <div>
+            <b>${p.full_name}</b> (${p.email || "no email"}) • Phone: ${p.phone || "-"}
+            <div style="font-size:12px;color:#64748b;">Vehicle: ${p.vehicle_info || "-"} • Active: ${p.is_active !== false ? "Yes" : "No"}</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <select onchange="window.changeRole('${p.id}', this.value)">
+              ${["customer","kitchen","delivery","manager"].map((r) => `<option value="${r}" ${p.role === r ? "selected" : ""}>${r}</option>`).join("")}
+            </select>
+            <button class="btn btn-dark" onclick="window.toggleActive('${p.id}', ${p.is_active === false})">
+              ${p.is_active === false ? "Activate" : "Deactivate"}
+            </button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    window.changeRole = async (id, role) => {
+      const { error } = await supabase.from("profiles").update({ role, updated_at: new Date().toISOString() }).eq("id", id);
+      if (error) return showToast(error.message);
+      showToast("Role updated to " + role);
+      loadAll();
+    };
+
+    window.toggleActive = async (id, nextActive) => {
+      const { error } = await supabase.from("profiles").update({ is_active: nextActive, updated_at: new Date().toISOString() }).eq("id", id);
+      if (error) return showToast(error.message);
+      showToast("Account status updated");
+      loadAll();
+    };
+
+    document.getElementById("settingsForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const { error } = await supabase.from("store_settings").upsert({
+        id: 1,
+        store_name: document.getElementById("sName").value.trim(),
+        delivery_fee: Number(document.getElementById("sFee").value || 0),
+        min_order: Number(document.getElementById("sMin").value || 0),
+        is_open: document.getElementById("sOpen").value === "true",
+        updated_at: new Date().toISOString()
+      });
+      if (error) return showToast(error.message);
+      showToast("Settings saved!");
+    };
+
+    loadAll();
+  </script>
+</body>
+</html>
