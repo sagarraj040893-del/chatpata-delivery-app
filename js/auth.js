@@ -1,4 +1,4 @@
-import { supabase, ROLE_ROUTES, ADMIN_DIRECT_PASSWORD } from "./config.js";
+import { supabase, staffAuthClient, ROLE_ROUTES, ADMIN_DIRECT_PASSWORD } from "./config.js";
 
 export async function signUpCustomer({ fullName, email, password, phone, address }) {
   const { data, error } = await supabase.auth.signUp({ email, password });
@@ -12,6 +12,26 @@ export async function signUpCustomer({ fullName, email, password, phone, address
       phone: phone || "",
       address: address || "",
       role: "customer",
+      is_active: true
+    });
+    if (pErr) throw pErr;
+  }
+  return data;
+}
+
+export async function createStaffByManager({ fullName, email, password, role, phone, vehicleInfo }) {
+  const cleanRole = ["kitchen", "delivery"].includes(role) ? role : "kitchen";
+  const { data, error } = await staffAuthClient.auth.signUp({ email, password });
+  if (error) throw error;
+
+  if (data.user) {
+    const { error: pErr } = await supabase.from("profiles").upsert({
+      id: data.user.id,
+      full_name: fullName,
+      email,
+      phone: phone || "",
+      vehicle_info: vehicleInfo || "",
+      role: cleanRole,
       is_active: true
     });
     if (pErr) throw pErr;
@@ -38,7 +58,6 @@ export async function loginDirectManager(password) {
     throw new Error("Galat Manager Password.");
   }
 
-  // Try existing manager profile first; otherwise use direct manager session
   const { data: mgr } = await supabase
     .from("profiles")
     .select("*")
@@ -60,10 +79,10 @@ export async function loginDirectManager(password) {
   return sessionProfile;
 }
 
-export async function signOutUser() {
+export async function signOutUser(redirectTo = "./index.html") {
   sessionStorage.removeItem("direct_manager_session");
   await supabase.auth.signOut().catch(() => {});
-  window.location.href = "./index.html";
+  window.location.href = redirectTo;
 }
 
 export async function getCurrentProfile(userId = null) {
