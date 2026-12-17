@@ -1,1 +1,278 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer — Order & Live Tracking</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding-bottom: 48px; }
+    header {
+      background: #ea580c; color: #fff; padding: 14px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      position: sticky; top: 0; z-index: 20;
+    }
+    header h1 { margin: 0; font-size: 18px; }
+    .btn { border: none; border-radius: 8px; padding: 8px 12px; font-weight: 700; font-size: 12px; cursor: pointer; }
+    .btn-orange { background: #ea580c; color: #fff; }
+    .btn-green { background: #16a34a; color: #fff; }
+    .btn-dark { background: #0f172a; color: #fff; }
+    .btn-light { background: #e2e8f0; color: #0f172a; }
+    .container { max-width: 1050px; margin: 18px auto; padding: 0 16px; display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; }
+    @media (max-width: 820px) { .container { grid-template-columns: 1fr; } }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+    input, select { width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; margin-bottom: 8px; }
+    .menu-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px; border: 1px solid #e2e8f0; border-radius: 10px; margin-top: 10px; background: #f8fafc; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #ffedd5; color: #9a3412; }
+    .toast { position: fixed; top: 16px; right: 16px; background: #0f172a; color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 12px; font-weight: 700; display: none; z-index: 99; }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast"></div>
 
+  <header>
+    <div>
+      <h1 id="storeTitle">Delivery Menu</h1>
+      <div id="custInfo" style="font-size:12px;color:#ffedd5;">Loading...</div>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-light" id="refreshBtn">Refresh</button>
+      <button class="btn btn-dark" id="logoutBtn">Logout</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- LEFT: MENU & LIVE ORDERS -->
+    <div>
+      <div class="card">
+        <h2 style="margin:0 0 10px;font-size:16px;">Menu</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input type="text" id="searchBox" placeholder="Item search karein..." style="flex:1;min-width:160px;margin:0;" />
+          <select id="catFilter" style="width:auto;min-width:140px;margin:0;">
+            <option value="ALL">All Categories</option>
+          </select>
+        </div>
+        <div id="menuContainer"></div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin:0 0 8px;font-size:16px;">Mere Orders (Live Status)</h2>
+        <div id="myOrdersContainer"></div>
+      </div>
+    </div>
+
+    <!-- RIGHT: CART & PROFILE -->
+    <div>
+      <div class="card">
+        <h2 style="margin:0 0 10px;font-size:16px;">Aapka Cart</h2>
+        <div id="cartContainer" style="font-size:13px;color:#475569;">Cart khali hai.</div>
+        <div id="cartSummary" style="margin-top:10px;font-size:13px;border-top:1px solid #e2e8f0;padding-top:10px;"></div>
+        <input type="text" id="orderAddress" placeholder="Delivery Address *" style="margin-top:10px;" />
+        <input type="tel" id="orderPhone" placeholder="Mobile Number *" />
+        <button class="btn btn-green" id="placeOrderBtn" style="width:100%;padding:11px;font-size:14px;">Order Place Karein</button>
+      </div>
+
+      <div class="card">
+        <h2 style="margin:0 0 10px;font-size:16px;">Profile & Address Settings</h2>
+        <form id="profileForm">
+          <input type="text" id="pName" placeholder="Full Name" required />
+          <input type="tel" id="pPhone" placeholder="Phone" />
+          <input type="text" id="pAddress" placeholder="Default Delivery Address" />
+          <button type="submit" class="btn btn-dark" style="width:100%;padding:10px;">Profile Save Karein</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { supabase } from "./js/config.js";
+    import { guardPage, signOutUser, updateProfileSettings } from "./js/auth.js";
+
+    const toast = document.getElementById("toast");
+    const showToast = (msg) => {
+      toast.textContent = msg;
+      toast.style.display = "block";
+      setTimeout(() => (toast.style.display = "none"), 2400);
+    };
+
+    const me = await guardPage(["customer", "manager"]);
+    if (!me) throw new Error("Unauthorized");
+
+    document.getElementById("custInfo").textContent = `${me.full_name} (${me.email || ""})`;
+    document.getElementById("logoutBtn").onclick = () => signOutUser();
+    document.getElementById("pName").value = me.full_name || "";
+    document.getElementById("pPhone").value = me.phone || "";
+    document.getElementById("pAddress").value = me.address || "";
+    document.getElementById("orderAddress").value = me.address || "";
+    document.getElementById("orderPhone").value = me.phone || "";
+
+    let menuItems = [];
+    let cart = [];
+    let storeSettings = { store_name: "Delivery Menu", is_open: true, delivery_fee: 30, min_order: 0 };
+
+    async function loadCustomerData() {
+      const [{ data: items }, { data: orders }, { data: settings }] = await Promise.all([
+        supabase.from("menu_items").select("*").eq("is_available", true).order("category"),
+        supabase.from("orders").select("*").eq("customer_id", me.id).order("created_at", { ascending: false }),
+        supabase.from("store_settings").select("*").eq("id", 1).maybeSingle()
+      ]);
+
+      if (settings) {
+        storeSettings = settings;
+        document.getElementById("storeTitle").textContent = settings.store_name || "Delivery Menu";
+      }
+
+      menuItems = items || [];
+      const cats = [...new Set(menuItems.map((i) => i.category))];
+      const catSel = document.getElementById("catFilter");
+      const curCat = catSel.value;
+      catSel.innerHTML = `<option value="ALL">All Categories</option>` + cats.map((c) => `<option value="${c}">${c}</option>`).join("");
+      if (cats.includes(curCat)) catSel.value = curCat;
+
+      renderMenu();
+      renderCart();
+      renderMyOrders(orders || []);
+    }
+
+    function renderMenu() {
+      const q = document.getElementById("searchBox").value.toLowerCase().trim();
+      const cat = document.getElementById("catFilter").value;
+      const list = menuItems.filter((i) => {
+        if (cat !== "ALL" && i.category !== cat) return false;
+        if (q && !`${i.name} ${i.category} ${i.description || ""}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      document.getElementById("menuContainer").innerHTML = list.length
+        ? list.map((i) => `
+          <div class="menu-item">
+            <div>
+              <b>${i.name}</b> <span class="badge">${i.category}</span>
+              <div style="font-size:12px;color:#64748b;">${i.description || ""}</div>
+              <div style="font-weight:700;margin-top:4px;">₹${Number(i.price).toFixed(2)}</div>
+            </div>
+            <button class="btn btn-orange" onclick="window.addToCart('${i.id}')">+ Add</button>
+          </div>
+        `).join("")
+        : `<p style="font-size:13px;color:#64748b;">Koi available item nahi mila.</p>`;
+    }
+
+    window.addToCart = (id) => {
+      const item = menuItems.find((m) => m.id === id);
+      if (!item) return;
+      const found = cart.find((c) => c.id === id);
+      if (found) found.qty += 1;
+      else cart.push({ id: item.id, name: item.name, price: Number(item.price), qty: 1 });
+      renderCart();
+      showToast(`${item.name} cart mein add hua`);
+    };
+
+    window.changeQty = (id, delta) => {
+      const found = cart.find((c) => c.id === id);
+      if (!found) return;
+      found.qty += delta;
+      if (found.qty <= 0) cart = cart.filter((c) => c.id !== id);
+      renderCart();
+    };
+
+    function renderCart() {
+      const box = document.getElementById("cartContainer");
+      const sum = document.getElementById("cartSummary");
+      if (!cart.length) {
+        box.innerHTML = "Cart khali hai.";
+        sum.innerHTML = "";
+        return;
+      }
+      box.innerHTML = cart.map((c) => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #f1f5f9;">
+          <div><b>${c.name}</b> × ${c.qty}</div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <b>₹${(c.price * c.qty).toFixed(2)}</b>
+            <button class="btn btn-light" onclick="window.changeQty('${c.id}', -1)">-</button>
+            <button class="btn btn-light" onclick="window.changeQty('${c.id}', 1)">+</button>
+          </div>
+        </div>
+      `).join("");
+
+      const subtotal = cart.reduce((acc, c) => acc + c.price * c.qty, 0);
+      const fee = Number(storeSettings.delivery_fee || 0);
+      const total = subtotal + fee;
+      sum.innerHTML = `
+        <div>Subtotal: <b>₹${subtotal.toFixed(2)}</b></div>
+        <div>Delivery Fee: <b>₹${fee.toFixed(2)}</b></div>
+        <div style="font-size:15px;margin-top:4px;">Total: <b>₹${total.toFixed(2)}</b></div>
+      `;
+    }
+
+    document.getElementById("placeOrderBtn").onclick = async () => {
+      if (storeSettings.is_open === false) return showToast("Store abhi band hai.");
+      if (!cart.length) return showToast("Pehle cart mein item add karein.");
+      const address = document.getElementById("orderAddress").value.trim();
+      const phone = document.getElementById("orderPhone").value.trim();
+      if (!address) return showToast("Delivery address zaroori hai.");
+
+      const subtotal = cart.reduce((acc, c) => acc + c.price * c.qty, 0);
+      const totalAmount = subtotal + Number(storeSettings.delivery_fee || 0);
+      const orderCode = "ORD-" + Math.floor(1000 + Math.random() * 9000);
+
+      const { error } = await supabase.from("orders").insert({
+        order_code: orderCode,
+        customer_id: me.id,
+        customer_name: document.getElementById("pName").value.trim() || me.full_name,
+        customer_phone: phone,
+        delivery_address: address,
+        items: cart,
+        total_amount: totalAmount,
+        status: "PLACED"
+      });
+
+      if (error) return showToast(error.message);
+      cart = [];
+      renderCart();
+      showToast(`Order ${orderCode} place ho gaya!`);
+      loadCustomerData();
+    };
+
+    function renderMyOrders(orders) {
+      document.getElementById("myOrdersContainer").innerHTML = orders.length
+        ? orders.map((o) => `
+          <div class="menu-item">
+            <div>
+              <b>${o.order_code}</b> • <span class="badge">${o.status}</span> • <b>₹${Number(o.total_amount).toFixed(2)}</b>
+              <div style="font-size:12px;color:#475569;">${(o.items || []).map((x) => `${x.name} ×${x.qty}`).join(", ")}</div>
+              <div style="font-size:11px;color:#64748b;">Rider: ${o.rider_name || "Assigning..."}</div>
+            </div>
+          </div>
+        `).join("")
+        : `<p style="font-size:13px;color:#64748b;">Aapne abhi koi order nahi kiya hai.</p>`;
+    }
+
+    document.getElementById("profileForm").onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await updateProfileSettings(me.id, {
+          full_name: document.getElementById("pName").value.trim(),
+          phone: document.getElementById("pPhone").value.trim(),
+          address: document.getElementById("pAddress").value.trim()
+        });
+        document.getElementById("orderAddress").value = document.getElementById("pAddress").value.trim();
+        document.getElementById("orderPhone").value = document.getElementById("pPhone").value.trim();
+        showToast("Profile save ho gaya!");
+      } catch (err) {
+        showToast(err.message);
+      }
+    };
+
+    document.getElementById("searchBox").oninput = renderMenu;
+    document.getElementById("catFilter").onchange = renderMenu;
+    document.getElementById("refreshBtn").onclick = loadCustomerData;
+
+    supabase.channel("cust-orders-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, loadCustomerData)
+      .on("postgres_changes", { event: "*", schema: "public", table: "menu_items" }, loadCustomerData)
+      .subscribe();
+
+    loadCustomerData();
+  </script>
+</body>
+</html>
