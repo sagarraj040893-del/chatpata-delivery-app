@@ -25,9 +25,9 @@
     input, select { width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; margin-bottom: 8px; }
     .menu-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px; border: 1px solid #e2e8f0; border-radius: 10px; margin-top: 10px; background: #f8fafc; }
     .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #ffedd5; color: #9a3412; }
-    .loc-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+    .loc-row { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
     .loc-row input { margin-bottom: 0; flex: 1; }
-    .toast { position: fixed; top: 16px; right: 16px; background: #0f172a; color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 12px; font-weight: 700; display: none; z-index: 99; }
+    .toast { position: fixed; top: 16px; right: 16px; background: #0f172a; color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 12px; font-weight: 700; display: none; z-index: 99; max-width: 340px; }
   </style>
 </head>
 <body>
@@ -38,10 +38,10 @@
       <h1 id="storeTitle">Delivery Menu</h1>
       <div id="custInfo" style="font-size:12px;color:#ffedd5;">Loading...</div>
     </div>
-    <div style="display:flex;gap:8px;align-items:center;">
-      <button class="btn btn-light" id="notifBtn">🔔 Alerts</button>
-      <button class="btn btn-light" id="refreshBtn">Refresh</button>
-      <button class="btn btn-dark" id="logoutBtn">Logout</button>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <button type="button" class="btn btn-light" id="notifBtn">🔔 Alerts On</button>
+      <button type="button" class="btn btn-light" id="refreshBtn">Refresh</button>
+      <button type="button" class="btn btn-dark" id="logoutBtn">Logout</button>
     </div>
   </header>
 
@@ -59,14 +59,14 @@
       </div>
 
       <div class="card">
-        <h2 style="margin:0 0 8px;font-size:16px;">Mere Orders (Live Status & Rider Location)</h2>
+        <h2 style="margin:0 0 8px;font-size:16px;">Mere Orders (Live Status &amp; Rider Location)</h2>
         <div id="myOrdersContainer"></div>
       </div>
     </div>
 
     <div>
       <div class="card">
-        <h2 style="margin:0 0 10px;font-size:16px;">Aapka Cart & Delivery Location</h2>
+        <h2 style="margin:0 0 10px;font-size:16px;">Aapka Cart &amp; Delivery Location</h2>
         <div id="cartContainer" style="font-size:13px;color:#475569;">Cart khali hai.</div>
         <div id="cartSummary" style="margin-top:10px;font-size:13px;border-top:1px solid #e2e8f0;padding-top:10px;"></div>
 
@@ -75,12 +75,13 @@
           <button type="button" class="btn btn-blue" id="useCurLocBtn">📍 Current Location</button>
         </div>
         <div id="coordsLabel" style="font-size:11px;color:#0f766e;margin-bottom:8px;"></div>
+
         <input type="tel" id="orderPhone" placeholder="Mobile Number *" />
-        <button class="btn btn-green" id="placeOrderBtn" style="width:100%;padding:11px;font-size:14px;">Order Place Karein</button>
+        <button type="button" class="btn btn-green" id="placeOrderBtn" style="width:100%;padding:11px;font-size:14px;">Order Place Karein</button>
       </div>
 
       <div class="card">
-        <h2 style="margin:0 0 10px;font-size:16px;">Profile & Address Settings</h2>
+        <h2 style="margin:0 0 10px;font-size:16px;">Profile &amp; Address Settings</h2>
         <form id="profileForm">
           <input type="text" id="pName" placeholder="Full Name" required />
           <input type="tel" id="pPhone" placeholder="Phone" />
@@ -118,11 +119,11 @@
       } catch (_) {}
     }
 
-    function notifyUser(title, body, playSound = false) {
+    function notifyUser(title, body, withSound = false) {
       toast.textContent = `${title}: ${body}`;
       toast.style.display = "block";
       setTimeout(() => (toast.style.display = "none"), 3200);
-      if (playSound) playChime();
+      if (withSound) playChime();
       if ("Notification" in window && Notification.permission === "granted") {
         try { new Notification(title, { body }); } catch (_) {}
       }
@@ -133,7 +134,8 @@
         await Notification.requestPermission();
       }
       chimeEnabled = !chimeEnabled;
-      notifyUser("Notifications", chimeEnabled ? "Chime & Alerts ON" : "Chime Muted", chimeEnabled);
+      document.getElementById("notifBtn").textContent = chimeEnabled ? "🔔 Alerts On" : "🔕 Muted";
+      notifyUser("Notifications", chimeEnabled ? "Chime & Alerts enabled" : "Chime muted", chimeEnabled);
     };
 
     const me = await guardPage(["customer", "manager"]);
@@ -159,10 +161,10 @@
           selectedCoords = { lat, lng };
           document.getElementById("coordsLabel").textContent = `GPS Selected: ${lat}, ${lng}`;
           try {
-            const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
-            const j = await r.json();
-            if (j && j.display_name && !document.getElementById("orderAddress").value.trim()) {
-              document.getElementById("orderAddress").value = j.display_name;
+            const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
+            const data = await res.json();
+            if (data && data.display_name) {
+              document.getElementById("orderAddress").value = data.display_name;
             }
           } catch (_) {}
           notifyUser("Location Set", "Current GPS location select ho gayi.", true);
@@ -191,16 +193,18 @@
         document.getElementById("storeTitle").textContent = settings.store_name || "Delivery Menu";
       }
 
-      if (isLiveEvent && orders) {
-        for (const o of orders) {
-          const prevStatus = lastOrderStatusMap[o.id];
-          if (prevStatus && prevStatus !== o.status) {
-            notifyUser(`Order ${o.order_code}`, `Status updated to ${o.status}`, true);
+      if (orders) {
+        if (isLiveEvent) {
+          for (const o of orders) {
+            const prevStatus = lastOrderStatusMap[o.id];
+            if (prevStatus && prevStatus !== o.status) {
+              notifyUser(`Order ${o.order_code}`, `Status updated to ${o.status}`, true);
+            }
+            lastOrderStatusMap[o.id] = o.status;
           }
-          lastOrderStatusMap[o.id] = o.status;
+        } else {
+          orders.forEach((o) => (lastOrderStatusMap[o.id] = o.status));
         }
-      } else if (orders) {
-        orders.forEach((o) => (lastOrderStatusMap[o.id] = o.status));
       }
 
       menuItems = items || [];
@@ -232,7 +236,7 @@
               <div style="font-size:12px;color:#64748b;">${i.description || ""}</div>
               <div style="font-weight:700;margin-top:4px;">₹${Number(i.price).toFixed(2)}</div>
             </div>
-            <button class="btn btn-orange" onclick="window.addToCart('${i.id}')">+ Add</button>
+            <button type="button" class="btn btn-orange" onclick="window.addToCart('${i.id}')">+ Add</button>
           </div>
         `).join("")
         : `<p style="font-size:13px;color:#64748b;">Koi available item nahi mila.</p>`;
@@ -269,8 +273,8 @@
           <div><b>${c.name}</b> × ${c.qty}</div>
           <div style="display:flex;gap:6px;align-items:center;">
             <b>₹${(c.price * c.qty).toFixed(2)}</b>
-            <button class="btn btn-light" onclick="window.changeQty('${c.id}', -1)">-</button>
-            <button class="btn btn-light" onclick="window.changeQty('${c.id}', 1)">+</button>
+            <button type="button" class="btn btn-light" onclick="window.changeQty('${c.id}', -1)">-</button>
+            <button type="button" class="btn btn-light" onclick="window.changeQty('${c.id}', 1)">+</button>
           </div>
         </div>
       `).join("");
@@ -320,16 +324,16 @@
       document.getElementById("myOrdersContainer").innerHTML = orders.length
         ? orders.map((o) => {
           const hasRiderLoc = o.rider_lat != null && o.rider_lng != null;
-          const mapLink = hasRiderLoc
-            ? `<a href="https://www.google.com/maps?q=${o.rider_lat},${o.rider_lng}" target="_blank" style="color:#2563eb;font-weight:700;font-size:12px;">📍 Live Map (${Number(o.rider_lat).toFixed(4)}, ${Number(o.rider_lng).toFixed(4)})</a>`
-            : `<span style="font-size:11px;color:#64748b;">Rider location: Waiting...</span>`;
+          const mapHtml = hasRiderLoc
+            ? `<a href="https://www.google.com/maps?q=${o.rider_lat},${o.rider_lng}" target="_blank" rel="noopener" style="color:#2563eb;font-weight:700;font-size:12px;">📍 Live Rider Map (${Number(o.rider_lat).toFixed(4)}, ${Number(o.rider_lng).toFixed(4)})</a>`
+            : `<span style="font-size:11px;color:#64748b;">Rider GPS: Waiting...</span>`;
 
           return `
             <div class="menu-item">
               <div>
                 <b>${o.order_code}</b> • <span class="badge">${o.status}</span> • <b>₹${Number(o.total_amount).toFixed(2)}</b>
                 <div style="font-size:12px;color:#475569;">${(o.items || []).map((x) => `${x.name} ×${x.qty}`).join(", ")}</div>
-                <div style="font-size:11px;color:#64748b;">Rider: ${o.rider_name || "Assigning..."} • ${mapLink}</div>
+                <div style="font-size:11px;color:#64748b;">Rider: ${o.rider_name || "Assigning..."} • ${mapHtml}</div>
               </div>
             </div>
           `;
@@ -356,6 +360,10 @@
     document.getElementById("searchBox").oninput = renderMenu;
     document.getElementById("catFilter").onchange = renderMenu;
     document.getElementById("refreshBtn").onclick = () => loadCustomerData(false);
+
+    if ("Notification" in window && Notification.permission === "default") {
+      Notification.requestPermission().catch(() => {});
+    }
 
     supabase.channel("cust-orders-live")
       .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => loadCustomerData(true))
